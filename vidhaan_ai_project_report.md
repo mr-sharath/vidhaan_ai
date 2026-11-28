@@ -34,7 +34,7 @@ Vidhaan AI is built on a high-throughput, enterprise-grade decoupled microservic
 ```
 
 ### 🧠 2.1. Model Parameters & Specifications
-*   **Primary Inference LLM**: `llama-3.3-70b-versatile` hosted on Groq Cloud. Running at sub-second latency with low temperature (`0.1`) to ensure strict context adherence, legal precision, and deterministic outputs.
+*   **Primary Inference LLM**: `openai/gpt-oss-120b` hosted on Groq Cloud. Running at sub-second latency with low temperature (`0.1`) to ensure strict context adherence, legal precision, and deterministic outputs.
 *   **High-Fidelity Fallback LLM**: `gemini-2.5-flash` via the Google GenAI SDK, providing redundant, zero-downtime high-fidelity token generation.
 *   **Dense Vector Embeddings**: `gemini-embedding-2` model optimized with Matryoshka Representation Learning (MRL), generating robust 768-dimensional document vectors.
 *   **Sparse Matching Engine**: PostgreSQL Full-Text Search (FTS) utilizing `ts_rank` matching algorithm and custom legal-vocabulary configurations to filter noise.

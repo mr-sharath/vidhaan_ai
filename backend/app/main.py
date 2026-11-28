@@ -450,7 +450,7 @@ Output ONLY the final search query text. Do not write any explanations, preamble
             from groq import Groq
             client = Groq(api_key=settings.GROQ_API_KEY)
             completion = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="openai/gpt-oss-120b",
                 messages=[
                     {"role": "system", "content": "You are a helpful legal query generator."},
                     {"role": "user", "content": prompt}
@@ -684,16 +684,16 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
                 from groq import Groq
                 client = Groq(api_key=settings.GROQ_API_KEY)
                 
-                # Using the active llama-3.3-70b-versatile model
+                # Using the active Groq inference model
                 completion = client.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
+                    model="openai/gpt-oss-120b",
                     messages=llm_messages,
                     temperature=0.1,
                     max_tokens=2048,
                     stream=True
                 )
                 
-                active_model = "llama-3.3-70b-versatile"
+                active_model = "openai/gpt-oss-120b"
                 yield f"event: model\ndata: {json.dumps(active_model)}\n\n"
                 groq_success = True
                 for chunk in completion:
@@ -712,9 +712,11 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
                 try:
                     from google import genai
                     from google.genai import types
-                    
-                    gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
-                    
+
+                    # `system_instruction` (developer instruction) is only available
+                    # on the v1beta API version, so pin the Gemini client to v1beta.
+                    gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY, http_options=types.HttpOptions(api_version="v1beta"))
+
                     # Convert conversation history to google-genai content objects
                     contents = []
                     for m in request.messages[:-1]:

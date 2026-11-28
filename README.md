@@ -17,7 +17,7 @@ graph TD
 ```
 
 ### 🧠 Model Specifications
-*   **Primary Inference LLM**: `llama-3.3-70b-versatile` (configured via Groq Cloud API for sub-second responses).
+*   **Primary Inference LLM**: `openai/gpt-oss-120b` (configured via Groq Cloud API for sub-second responses).
 *   **High-Fidelity Fallback LLM**: `gemini-2.5-flash` (configured via Google GenAI SDK).
 *   **Dense Vector Embeddings**: `gemini-embedding-2` generating 768-dimensional vectors with Matryoshka Representation Learning (MRL) support.
 *   **Sparse Text Search**: PostgreSQL Full-Text Search using `ts_rank` and custom legal stop-words configuration.

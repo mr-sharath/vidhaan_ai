@@ -1546,7 +1546,7 @@ export default function VidhaanAIWorkspace() {
                 <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 font-medium font-sans">
                   <div className="flex items-center justify-between py-1 border-b border-slate-50 dark:border-[#2c2c2c]">
                     <span className="text-slate-400">LLM Inference Node</span>
-                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">llama-3.3-70b-versatile</span>
+                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">openai/gpt-oss-120b</span>
                   </div>
                   <div className="flex items-center justify-between py-1 border-b border-slate-50 dark:border-[#2c2c2c]">
                     <span className="text-slate-400">Dense Embedding Model</span>
@@ -2194,7 +2194,7 @@ export default function VidhaanAIWorkspace() {
               <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5 font-sans font-medium">
                 <li>• Ingested Sections: 1,133 pages</li>
                 <li>• Total Vector Dimensions: 768 (gemini-embedding-2)</li>
-                <li>• Active Models: llama-3.3-70b-versatile, gemini-2.5-flash</li>
+                <li>• Active Models: openai/gpt-oss-120b, gemini-2.5-flash</li>
               </ul>
             </div>
             <div className="space-y-3">
@@ -3261,7 +3261,7 @@ export default function VidhaanAIWorkspace() {
                 <div className="space-y-2 font-sans font-medium text-slate-600">
                   <div className="flex justify-between items-center py-0.5">
                     <span className="text-slate-400">Primary Inference LLM:</span>
-                    <span className="font-bold text-[#0f2942]">llama-3.3-70b-versatile</span>
+                    <span className="font-bold text-[#0f2942]">openai/gpt-oss-120b</span>
                   </div>
                   <div className="flex justify-between items-center py-0.5">
                     <span className="text-slate-400">High-Fidelity Fallback:</span>
