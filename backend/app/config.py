@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/postgres"
     GROQ_API_KEY: str = "gsk_your_groq_api_key_here"
     GEMINI_API_KEY: str = "your_gemini_api_key_here"
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = "openai/gpt-oss-120b"
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 

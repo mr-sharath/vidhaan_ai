@@ -679,11 +679,12 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
 
         response_content = ""
         groq_success = False
+        openrouter_success = False
         if settings.GROQ_API_KEY and settings.GROQ_API_KEY != "gsk_your_groq_api_key_here":
             try:
                 from groq import Groq
                 client = Groq(api_key=settings.GROQ_API_KEY)
-                
+
                 # Using the active Groq inference model
                 completion = client.chat.completions.create(
                     model="openai/gpt-oss-120b",
@@ -692,7 +693,7 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
                     max_tokens=2048,
                     stream=True
                 )
-                
+
                 active_model = "openai/gpt-oss-120b"
                 yield f"event: model\ndata: {json.dumps(active_model)}\n\n"
                 groq_success = True
@@ -702,12 +703,66 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
                         response_content += token
                         yield f"event: token\ndata: {json.dumps(token)}\n\n"
                         await asyncio.sleep(0.005)
-                        
-            except Exception as groq_err:
-                print(f"Groq API call failed or rate limited: {groq_err}. Transitioning to Gemini fallback...")
 
-        # Fallback to Gemini if Groq failed or is not configured
-        if not groq_success:
+            except Exception as groq_err:
+                print(f"Groq API call failed or rate limited: {groq_err}. Transitioning to OpenRouter fallback...")
+
+        # Fallback to OpenRouter if Groq failed or is not configured
+        if not groq_success and settings.OPENROUTER_API_KEY and settings.OPENROUTER_API_KEY != "sk-or-your_openrouter_key_here":
+            try:
+                import requests
+                yield f"event: status\ndata: {json.dumps('Connecting to OpenRouter for inference...')}\n\n"
+                await asyncio.sleep(0.05)
+
+                # OpenRouter (OpenAI-compatible) streaming call
+                resp = requests.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    json={
+                        "model": settings.OPENROUTER_MODEL,
+                        "messages": llm_messages,
+                        "temperature": 0.1,
+                        "max_tokens": 2048,
+                        "stream": True,
+                    },
+                    headers={
+                        "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
+                        "Content-Type": "application/json",
+                    },
+                    timeout=120,
+                )
+
+                if resp.status_code != 200:
+                    raise RuntimeError(f"OpenRouter returned {resp.status_code}: {resp.text[:300]}")
+
+                active_model = settings.OPENROUTER_MODEL
+                yield f"event: model\ndata: {json.dumps(active_model)}\n\n"
+
+                # Force UTF-8: SSE responses have no charset, so requests would
+                # otherwise default to Latin-1 and mangle unicode (e.g. en-dashes).
+                resp.encoding = "utf-8"
+                for line in resp.iter_lines(decode_unicode=True):
+                    if not line or not line.startswith("data:"):
+                        continue
+                    payload = line[6:].strip()
+                    if payload == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(payload)
+                        token = chunk.get("choices", [{}])[0].get("delta", {}).get("content") or ""
+                        if token:
+                            response_content += token
+                            yield f"event: token\ndata: {json.dumps(token)}\n\n"
+                            await asyncio.sleep(0.005)
+                    except Exception:
+                        continue
+
+                openrouter_success = True
+
+            except Exception as or_err:
+                print(f"OpenRouter API call failed: {or_err}. Transitioning to Gemini fallback...")
+
+        # Fallback to Gemini if Groq and OpenRouter failed or are not configured
+        if not groq_success and not openrouter_success:
             if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here":
                 try:
                     from google import genai
