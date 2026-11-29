@@ -292,7 +292,7 @@ export default function WorkspaceNotebook() {
                   </div>
                 </div>
 
-                <p className="text-slate-600 dark:text-slate-300 italic text-[11.5px] leading-relaxed pl-2 border-l-2 border-[#f57c00]/60 font-serif">
+                <p className="text-slate-600 dark:text-slate-300 italic text-[11.5px] leading-relaxed pl-2 border-l-2 border-[#f57c00]/60 font-sans">
                   &quot;{c.snippet}&quot;
                 </p>
 

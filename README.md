@@ -1,4 +1,4 @@
-# Vidhaan AI (v0.1) ⚖️
+# Vidhaan AI (v0.3) ⚖️
 
 Vidhaan AI is a production-grade, sovereign legal intelligence assistant mapping the codification landscape of Indian Law. Grounded directly in verified legislative drafts, it utilizes an agentic hybrid dense-sparse RAG pipeline to deliver highly accurate, citations-backed responses.
 
@@ -8,7 +8,7 @@ Vidhaan AI is designed with a high-performance decoupled architecture:
 
 ```mermaid
 graph TD
-    A[Next.js Client v0.1.0] -->|HTTP / SSE Stream| B[FastAPI Backend Node]
+    A[Next.js Client v0.3.0] -->|HTTP / SSE Stream| B[FastAPI Backend Node]
     B -->|Dense Query Vector| C[Google Gemini Embeddings]
     B -->|Sparse Search Query| D[(PostgreSQL Database)]
     B -->|Hybrid Reciprocal Rank Fusion| E[RRF Rank Merger]

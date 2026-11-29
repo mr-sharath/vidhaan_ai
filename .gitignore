@@ -17,6 +17,10 @@ dist/
 out/
 .vercel
 
+# Logs and local runtime artifacts
+*.log
+backend/uploads/
+
 # PDF and Database files (exclude large static binary files)
 data/
 *.pdf

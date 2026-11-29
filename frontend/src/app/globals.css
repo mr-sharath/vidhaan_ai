@@ -9,29 +9,30 @@
   --color-saffron-600: #c05621;
   --color-navy-800: #1a365d;
   --color-navy-950: #0f172a;
-  
-  --font-sans: var(--font-sans-google), 'Inter', system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-display-google), 'Playfair Display', 'Georgia', serif;
+
+  /* Clean system font stack - no external fonts needed */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
 
 :root {
-  --background: #fdfbf7; /* Premium Cream Canvas representing legal parchment */
-  --foreground: #1e293b; /* Deep slate for rich readability */
+  --background: #fdfbf7;
+  --foreground: #1e293b;
   --card: #ffffff;
   --border: #e2e8f0;
   --sidebar: #f8fafc;
-  --primary: #0f2942; /* Ashoka Navy Blue */
-  --accent: #f57c00; /* National Saffron Accent */
+  --primary: #0f2942;
+  --accent: #f57c00;
 }
 
 .dark {
-  --background: #121212; /* Premium warm charcoal / obsidian black */
-  --foreground: #ececec; /* Soft ivory white for readability */
-  --card: #1a1a1a;      /* Clean neutral card background */
-  --border: #2c2c2c;    /* Neutral dark border gray */
-  --sidebar: #0d0d0d;   /* Muted deep sidebar background */
-  --primary: #dfc380;   /* Antique Gold accent primary for soft contrast */
-  --accent: #d4af37;    /* Warm Bronze accent */
+  --background: #121212;
+  --foreground: #ececec;
+  --card: #1a1a1a;
+  --border: #2c2c2c;
+  --sidebar: #0d0d0d;
+  --primary: #dfc380;
+  --accent: #d4af37;
 }
 
 body {
@@ -39,59 +40,67 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom premium scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(15, 41, 66, 0.15); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(245, 124, 0, 0.4); }
+
+/* Consistent heading styles - using font-sans only */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--foreground);
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+h1 { font-size: clamp(1.75rem, 2vw + 1rem, 2.5rem); }
+h2 { font-size: clamp(1.375rem, 1.5vw + 1rem, 1.875rem); }
+h3 { font-size: clamp(1.125rem, 1vw + 1rem, 1.375rem); }
+h4 { font-size: clamp(1rem, 0.8vw + 1rem, 1.125rem); }
+
+/* Body text */
+p, li, td, th, button, input, textarea, select, label, span, a {
+  font-family: var(--font-sans);
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(15, 41, 66, 0.15);
-  border-radius: 9999px;
+/* Monospace for code */
+code, pre, kbd, samp {
+  font-family: var(--font-mono);
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 124, 0, 0.4);
+/* Consistent link styling */
+a {
+  text-decoration: none;
+  transition: color 0.15s ease;
 }
 
-/* Micro-animations */
+/* Focus styles */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Selection */
+::selection {
+  background-color: var(--accent);
+  color: white;
+}
+
+/* Animations */
 @keyframes pulse-ring {
-  0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(245, 124, 0, 0.5);
-  }
-  70% {
-    transform: scale(1);
-    box-shadow: 0 0 0 6px rgba(245, 124, 0, 0);
-  }
-  100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(245, 124, 0, 0);
-  }
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 124, 0, 0.5); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(245, 124, 0, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 124, 0, 0); }
 }
-
-.animate-pulse-ring {
-  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
+.animate-pulse-ring { animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
 
 @keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
-.animate-slide-in {
-  animation: slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
+.animate-slide-in { animation: slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }

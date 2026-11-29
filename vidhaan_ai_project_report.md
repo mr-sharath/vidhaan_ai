@@ -1,4 +1,4 @@
-# TECHNICAL PROJECT REPORT: VIDHAAN AI (v0.1) ⚖️
+# TECHNICAL PROJECT REPORT: VIDHAAN AI (v0.3) ⚖️
 **Sovereign Legal Intelligence Workbench of India**
 *An Un-hallucinated Hybrid Dense-Sparse RAG Pipeline Grounded in Verified Statutory Law*
 
@@ -23,7 +23,7 @@ Vidhaan AI completely solves this by deploying a **Sovereign Legal RAG (Retrieva
 Vidhaan AI is built on a high-throughput, enterprise-grade decoupled microservices stack:
 
 ```
-[ Next.js v0.1.0 Client ]
+[ Next.js v0.3.0 Client ]
          │ (HTTPS / Server-Sent Events Token Streams)
          ▼
 [ FastAPI Backend Node on Render ]

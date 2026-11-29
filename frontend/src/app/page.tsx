@@ -287,7 +287,7 @@ export default function VidhaanAIWorkspace() {
         if (isFreshLogin) {
           sessionStorage.removeItem('vidhaan_fresh_login');
           // Start a fresh empty chat when user logs in freshly
-          createThread(userId, "New Legal Analysis");
+          createThread(userId, "");
           // Keep sidebar closed on login to lead user directly to chat page
           setSidebarOpen(false);
         } else {
@@ -300,7 +300,7 @@ export default function VidhaanAIWorkspace() {
           } else if (data.length > 0) {
             setActiveThreadId(data[0].id);
           } else {
-            createThread(userId, "Statutory Investigation");
+            createThread(userId, "");
           }
         }
       }
@@ -1085,6 +1085,15 @@ export default function VidhaanAIWorkspace() {
     // Auto update thread title dynamically if first message in conversation
     if (currentMessages.length === 1 && activeThreadId && user) {
       const shortTitle = userQuery.length > 30 ? userQuery.substring(0, 30) + '...' : userQuery;
+      // Persist title update to backend
+      fetch(`${API_BASE_URL}/api/threads/${activeThreadId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({ title: shortTitle })
+      }).catch(err => console.error('Failed to update thread title:', err));
       // We can update the thread title in local list for instant feedback
       setThreads((prev) =>
         prev.map((t) => (t.id === activeThreadId ? { ...t, title: shortTitle } : t))
@@ -1299,10 +1308,10 @@ export default function VidhaanAIWorkspace() {
         
         // Section headers
         if (clean.trim().startsWith('### ')) {
-          return `<h3 class="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] mt-4 mb-2 font-display flex items-center gap-1.5 uppercase tracking-wide border-t pt-2 border-slate-100 dark:border-[#2c2c2c]">${clean.replace(/^###\s+/, '')}</h3>`;
+          return `<h3 class="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] mt-4 mb-2 font-semibold flex items-center gap-1.5 uppercase tracking-wide border-t pt-2 border-slate-100 dark:border-[#2c2c2c]">${clean.replace(/^###\s+/, '')}</h3>`;
         }
         if (clean.trim().startsWith('## ')) {
-          return `<h2 class="text-base font-bold text-[#0f2942] dark:text-[#dfc380] mt-6 mb-3 border-b border-slate-200 dark:border-[#2c2c2c] pb-1 font-display uppercase tracking-widest">${clean.replace(/^##\s+/, '')}</h2>`;
+          return `<h2 class="text-base font-bold text-[#0f2942] dark:text-[#dfc380] mt-6 mb-3 border-b border-slate-200 dark:border-[#2c2c2c] pb-1 font-semibold uppercase tracking-widest">${clean.replace(/^##\s+/, '')}</h2>`;
         }
         
         // Code markers / citations
@@ -1370,7 +1379,7 @@ export default function VidhaanAIWorkspace() {
                 size={14}
                 className={isActive ? 'text-[#f57c00]' : 'text-slate-400'}
               />
-              <span className="truncate pr-2 font-sans font-medium">{t.title}</span>
+              <span className="truncate pr-2 font-sans font-medium">{t.title || 'New chat'}</span>
             </div>
             
             <div className="flex items-center gap-2 md:gap-1 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
@@ -1428,7 +1437,7 @@ export default function VidhaanAIWorkspace() {
                 <img src="/icon-192.png" alt="Vidhaan AI" className="w-[36px] h-[36px] sm:w-[42px] sm:h-[42px] object-contain rounded-lg shadow-2xs border border-slate-100 dark:border-slate-800" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-display font-extrabold text-lg sm:text-2xl tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2">
+                <h1 className="font-semibold font-extrabold text-lg sm:text-2xl tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2">
                   VIDHAAN AI
                 </h1>
                 <p className="text-[7.5px] sm:text-[9.5px] text-slate-500 dark:text-slate-400 font-sans font-bold tracking-widest -mt-0.5 uppercase truncate">
@@ -1478,7 +1487,7 @@ export default function VidhaanAIWorkspace() {
                 <Sparkles size={12} />
                 <span>Advanced Hybrid RAG Pipeline</span>
               </div>
-              <h2 className="text-4xl md:text-5xl font-display font-extrabold text-[#0f2942] dark:text-white leading-tight">
+              <h2 className="text-4xl md:text-5xl font-semibold font-extrabold text-[#0f2942] dark:text-white leading-tight">
                 Empowering Indian Statutory & Constitutional Research
               </h2>
               <p className="text-base md:text-lg text-slate-600 dark:text-slate-350 leading-relaxed font-sans font-normal">
@@ -1570,7 +1579,7 @@ export default function VidhaanAIWorkspace() {
           <section className="bg-slate-100/50 dark:bg-[#0a0a0a] border-y border-slate-200/60 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
             <div className="max-w-7xl mx-auto">
               <div className="text-center max-w-2xl mx-auto mb-12">
-                <h3 className="text-3xl font-display font-extrabold text-[#0f2942] dark:text-white mb-3">
+                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-white mb-3">
                   Architected for Legal Professional Precision
                 </h3>
                 <p className="text-slate-500 dark:text-slate-400 text-sm">
@@ -1613,7 +1622,7 @@ export default function VidhaanAIWorkspace() {
           {/* Scope Ingestion Section */}
           <section id="scope" className="max-w-7xl mx-auto px-6 py-16">
             <div className="text-center max-w-2xl mx-auto mb-12">
-              <h3 className="text-3xl font-display font-extrabold text-[#0f2942] dark:text-[#dfc380] mb-3 transition-colors">
+              <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-[#dfc380] mb-3 transition-colors">
                 Covered Departments & Legislative Scope
               </h3>
               <p className="text-slate-500 dark:text-slate-400 text-sm">
@@ -1630,7 +1639,7 @@ export default function VidhaanAIWorkspace() {
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-2.5">
                   <div>
-                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-display">
+                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-semibold">
                       <a href="https://legislative.gov.in/constitution-of-india" target="_blank" rel="noopener noreferrer" className="hover:text-[#f57c00] dark:hover:text-amber-400 transition-colors flex items-center gap-1.5 cursor-pointer">
                         <span>Constitution of India</span>
                         <span className="text-[10px] text-slate-400">↗</span>
@@ -1651,7 +1660,7 @@ export default function VidhaanAIWorkspace() {
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-2.5">
                   <div>
-                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-display">
+                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-semibold">
                       <a href="https://doj.gov.in/" target="_blank" rel="noopener noreferrer" className="hover:text-[#f57c00] dark:hover:text-amber-400 transition-colors flex items-center gap-1.5 cursor-pointer">
                         <span>Department of Justice</span>
                         <span className="text-[10px] text-slate-400">↗</span>
@@ -1672,7 +1681,7 @@ export default function VidhaanAIWorkspace() {
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-2.5">
                   <div>
-                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-display">
+                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-semibold">
                       <a href="https://legalaffairs.gov.in/" target="_blank" rel="noopener noreferrer" className="hover:text-[#f57c00] dark:hover:text-amber-400 transition-colors flex items-center gap-1.5 cursor-pointer">
                         <span>Dept of Legal Affairs</span>
                         <span className="text-[10px] text-slate-400">↗</span>
@@ -1693,7 +1702,7 @@ export default function VidhaanAIWorkspace() {
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-2.5">
                   <div>
-                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-display">
+                    <h4 className="font-bold text-base text-[#0f2942] dark:text-[#dfc380] font-semibold">
                       <a href="https://legislative.gov.in/" target="_blank" rel="noopener noreferrer" className="hover:text-[#f57c00] dark:hover:text-amber-400 transition-colors flex items-center gap-1.5 cursor-pointer">
                         <span>Legislative Department</span>
                         <span className="text-[10px] text-slate-400">↗</span>
@@ -1716,7 +1725,7 @@ export default function VidhaanAIWorkspace() {
                 <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#0f2942]/10 text-[#0f2942] rounded-full uppercase tracking-wider">
                   Technical Architecture
                 </span>
-                <h3 className="text-3xl font-display font-extrabold text-[#0f2942] mt-3 mb-3">
+                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] mt-3 mb-3">
                   Sovereign RAG Search & Notebook Pipeline
                 </h3>
                 <p className="text-slate-500 text-sm font-sans">
@@ -1764,7 +1773,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Scale size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Statutory Scraping & Extraction</h4>
+                        <h4 className="font-bold text-sm font-semibold">Statutory Scraping & Extraction</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Authoritative Indian legislative acts and constitution articles are parsed, cleaned of OCR noise, and indexed.
@@ -1780,7 +1789,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Cpu size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Vector Space Embeddings</h4>
+                        <h4 className="font-bold text-sm font-semibold">Vector Space Embeddings</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Documents are split into semantic chunks and embedded into 768-dimensional space using gemini-embedding models.
@@ -1796,7 +1805,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Database size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Sovereign Database Storage</h4>
+                        <h4 className="font-bold text-sm font-semibold">Sovereign Database Storage</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Saves text chunks, vector values, and user session profiles securely to the primary PostgreSQL (pgvector) database node.
@@ -1820,7 +1829,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Sparkles size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">System Prompting & Routing</h4>
+                        <h4 className="font-bold text-sm font-semibold">System Prompting & Routing</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Directs inquiries through strict legal-focused system instructions, routing to RAG lookup or Direct LLM modes.
@@ -1836,7 +1845,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Database size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Hybrid Dense-Sparse RAG</h4>
+                        <h4 className="font-bold text-sm font-semibold">Hybrid Dense-Sparse RAG</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Combines cosine vector similarity (dense) and BM25 text match (sparse) using Reciprocal Rank Fusion (RRF) algorithms.
@@ -1852,7 +1861,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Scale size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Statutory Verification</h4>
+                        <h4 className="font-bold text-sm font-semibold">Statutory Verification</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Extracted statutory chunks are cross-referenced to verify relevance and ground truth before sending to LLM.
@@ -1876,7 +1885,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Cpu size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Grounded LLM Synthesis</h4>
+                        <h4 className="font-bold text-sm font-semibold">Grounded LLM Synthesis</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Llama-3.3-70b-versatile processes the verified context, generating detailed legal insights containing exact footnoted acts.
@@ -1892,7 +1901,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Sparkles size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Streaming Interface Response</h4>
+                        <h4 className="font-bold text-sm font-semibold">Streaming Interface Response</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Token streams are rendered in real-time on the Next.js frontend chat workspace with clickable citation reference drawers.
@@ -1908,7 +1917,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Notebook size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-display">Case pad & My Notebook</h4>
+                        <h4 className="font-bold text-sm font-semibold">Case pad & My Notebook</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
                         Researchers pin cited statutory references to &ldquo;My Notebook&rdquo; to write drafts, add custom notes, and export brief files.
@@ -1930,7 +1939,7 @@ export default function VidhaanAIWorkspace() {
                 <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#0f2942]/10 dark:bg-[#dfc380]/10 text-[#0f2942] dark:text-[#dfc380] rounded-full uppercase tracking-wider">
                   Knowledge Vaults
                 </span>
-                <h3 className="text-3xl font-display font-extrabold text-[#0f2942] dark:text-[#dfc380] mt-3 mb-3">
+                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-[#dfc380] mt-3 mb-3">
                   Sovereign Custom Knowledge Base Pipeline
                 </h3>
                 <p className="text-slate-500 dark:text-slate-400 text-sm font-sans">
@@ -1951,7 +1960,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-200 mb-2">
                         <Folder size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
-                        <h4 className="font-bold text-sm font-display text-left">Containerized Custom Vaults</h4>
+                        <h4 className="font-bold text-sm font-semibold text-left">Containerized Custom Vaults</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans text-left">
                         Users create custom vault containers and upload files (.pdf, .docx, .txt) securely. Supports up to 5 concurrent documents.
@@ -1974,7 +1983,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-200 mb-2">
                         <Cpu size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
-                        <h4 className="font-bold text-sm font-display text-left">pgvector Similarity Search</h4>
+                        <h4 className="font-bold text-sm font-semibold text-left">pgvector Similarity Search</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans text-left">
                         Documents are chunked and converted into 768-dimensional embeddings using gemini-embedding-2. Stored using pgvector for cosine similarity.
@@ -1997,7 +2006,7 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-200 mb-2">
                         <Scale size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
-                        <h4 className="font-bold text-sm font-display text-left">Multi-Hop Synthesis</h4>
+                        <h4 className="font-bold text-sm font-semibold text-left">Multi-Hop Synthesis</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans text-left">
                         A mediator LLM step analyzes your private document, extracts statutory names/sections, queries public indices, and synthesizes a combined output.
@@ -2019,7 +2028,7 @@ export default function VidhaanAIWorkspace() {
                 <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#f57c00]/10 dark:bg-[#dfc380]/10 text-[#f57c00] dark:text-[#dfc380] rounded-full uppercase tracking-wider">
                   Sovereign Memory Architecture
                 </span>
-                <h3 className="text-3xl font-display font-extrabold text-[#0f2942] dark:text-[#dfc380] mt-3 mb-3">
+                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-[#dfc380] mt-3 mb-3">
                   Multi-Tiered Session Memory Engine
                 </h3>
                 <p className="text-slate-500 dark:text-slate-400 text-sm font-sans">
@@ -2044,7 +2053,7 @@ export default function VidhaanAIWorkspace() {
                 <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#f57c00]/10 text-[#f57c00] rounded-full uppercase tracking-wider">
                   Evolutionary Roadmap
                 </span>
-                <h3 className="text-3xl font-display font-extrabold text-[#0f2942] mt-3 mb-3">
+                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] mt-3 mb-3">
                   Release Status & Journey
                 </h3>
                 <p className="text-slate-500 text-sm font-sans">
@@ -2063,7 +2072,7 @@ export default function VidhaanAIWorkspace() {
                       </span>
                       <span className="text-xs text-slate-400 dark:text-slate-500 font-bold font-mono">INITIAL MVP</span>
                     </div>
-                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-display text-left">Core Retrieval & Search</h4>
+                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-semibold text-left">Core Retrieval & Search</h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans text-left">
                       Established the foundational statutory RAG pipeline and vector structures.
                     </p>
@@ -2100,7 +2109,7 @@ export default function VidhaanAIWorkspace() {
                       </span>
                       <span className="text-xs text-slate-400 dark:text-slate-500 font-bold font-mono">STABLE UPDATE</span>
                     </div>
-                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-display text-left">Mobilization & Workspace</h4>
+                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-semibold text-left">Mobilization & Workspace</h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans text-left">
                       Enhanced user collaboration, layout efficiency, and PWA packaging.
                     </p>
@@ -2140,7 +2149,7 @@ export default function VidhaanAIWorkspace() {
                       </span>
                       <span className="text-xs text-[#f57c00] dark:text-[#dfc380] font-bold font-mono">ACTIVE</span>
                     </div>
-                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-display text-left">Mediated Vaults & Citations</h4>
+                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-semibold text-left">Mediated Vaults & Citations</h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans text-left">
                       Isolated custom knowledge vector storage combined with multi-hop mediator RAG pipelines.
                     </p>
@@ -2190,7 +2199,7 @@ export default function VidhaanAIWorkspace() {
               </div>
             </div>
             <div className="space-y-3">
-              <h5 className="font-semibold text-sm text-slate-800 dark:text-slate-200 font-display">Document Ingest Metrics</h5>
+              <h5 className="font-semibold text-sm text-slate-800 dark:text-slate-200 font-semibold">Document Ingest Metrics</h5>
               <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5 font-sans font-medium">
                 <li>• Ingested Sections: 1,133 pages</li>
                 <li>• Total Vector Dimensions: 768 (gemini-embedding-2)</li>
@@ -2198,7 +2207,7 @@ export default function VidhaanAIWorkspace() {
               </ul>
             </div>
             <div className="space-y-3">
-              <h5 className="font-semibold text-sm text-slate-800 dark:text-slate-200 font-display">Institutional Disclaimer</h5>
+              <h5 className="font-semibold text-sm text-slate-800 dark:text-slate-200 font-semibold">Institutional Disclaimer</h5>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans mb-3">
                 Disclaimer: Developmental MVP. Not an official government website. Verify legal insights.
               </p>
@@ -2224,7 +2233,7 @@ export default function VidhaanAIWorkspace() {
             <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden animate-slide-in">
               <div className="bg-[#0f2942] text-white p-6 border-b-4 border-[#f57c00] flex justify-between items-center">
                 <div>
-                  <h3 className="font-bold text-lg font-display">
+                  <h3 className="font-bold text-lg font-semibold">
                     {authMode === 'signin' ? 'Secure Account Sign In' : 'Create Research Account'}
                   </h3>
                   <p className="text-xs text-slate-300 font-mono tracking-wider uppercase mt-0.5">
@@ -2423,7 +2432,7 @@ export default function VidhaanAIWorkspace() {
                     </div>
                   </div>
 
-                  <p className="text-slate-600 dark:text-slate-300 italic text-[11.5px] leading-relaxed pl-2 border-l-2 border-[#f57c00]/60 font-serif">
+                  <p className="text-slate-600 dark:text-slate-300 italic text-[11.5px] leading-relaxed pl-2 border-l-2 border-[#f57c00]/60 font-sans">
                     &quot;{c.snippet}&quot;
                   </p>
 
@@ -2928,7 +2937,7 @@ export default function VidhaanAIWorkspace() {
                 <User size={20} className="stroke-[2]" />
               </div>
               <div>
-                <h3 className="font-display font-bold text-sm text-[#0f2942] dark:text-slate-200 uppercase">
+                <h3 className="font-semibold font-bold text-sm text-[#0f2942] dark:text-slate-200 uppercase">
                   Account Credentials
                 </h3>
                 <p className="text-[10px] text-slate-450 dark:text-slate-500 font-mono tracking-wider">
@@ -2962,7 +2971,7 @@ export default function VidhaanAIWorkspace() {
                 <Scale size={20} className="stroke-[2]" />
               </div>
               <div>
-                <h3 className="font-display font-bold text-sm text-[#0f2942] dark:text-slate-200 uppercase">
+                <h3 className="font-semibold font-bold text-sm text-[#0f2942] dark:text-slate-200 uppercase">
                   Legal Compliance & Disclaimers
                 </h3>
                 <p className="text-[10px] text-slate-450 dark:text-slate-500 font-mono tracking-wider">
@@ -3002,7 +3011,7 @@ export default function VidhaanAIWorkspace() {
                 <Trash2 size={20} className="stroke-[2] text-red-550" />
               </div>
               <div>
-                <h3 className="font-display font-bold text-sm text-red-700 dark:text-red-400 uppercase">
+                <h3 className="font-semibold font-bold text-sm text-red-700 dark:text-red-400 uppercase">
                   Data Control Center
                 </h3>
                 <p className="text-[10px] text-red-500/85 font-mono tracking-wider">
@@ -3060,11 +3069,11 @@ export default function VidhaanAIWorkspace() {
               <img src="/icon-192.png" alt="Vidhaan AI" className="w-[28px] h-[28px] object-contain rounded-md shadow-3xs border border-slate-100 dark:border-slate-850" />
             </div>
             <div>
-              <span className="font-display font-bold text-sm tracking-wide text-slate-900 dark:text-white uppercase block">
+              <span className="font-semibold font-bold text-sm tracking-wide text-slate-900 dark:text-white uppercase block">
                 Vidhaan AI
               </span>
               <div className="text-[8px] text-slate-500 dark:text-slate-400 font-sans -mt-0.5 uppercase tracking-wider font-bold">
-                version 0.2
+                version 0.3
               </div>
             </div>
           </div>
@@ -3073,11 +3082,11 @@ export default function VidhaanAIWorkspace() {
         {/* Create Thread & Notebook Actions */}
         <div className="p-3 shrink-0 space-y-2">
           <button
-            onClick={() => createThread(user.id, "New Legal Analysis")}
+            onClick={() => createThread(user.id, "")}
             className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 hover:border-[#f57c00] dark:hover:border-[#dfc380] shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
           >
             <Plus size={14} />
-            <span>New Research Chat</span>
+            <span>New Chat</span>
           </button>
 
           <button
@@ -3246,7 +3255,7 @@ export default function VidhaanAIWorkspace() {
               <div className="bg-amber-500/10 p-5 rounded-full text-[#f57c00] mb-5">
                 <Scale size={42} className="stroke-[1.5]" />
               </div>
-              <h2 className="text-2xl font-display font-bold text-[#0f2942] mb-3">
+              <h2 className="text-2xl font-semibold font-bold text-[#0f2942] mb-3">
                 Vidhaan AI
               </h2>
               <p className="text-xs text-slate-500 max-w-md leading-relaxed mb-6 font-sans font-medium">
@@ -3738,7 +3747,7 @@ export default function VidhaanAIWorkspace() {
           <div className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-4 flex items-center justify-between bg-slate-50 dark:bg-[#0d0d0d] shrink-0">
             <div className="flex items-center gap-2">
               <BookOpen className="text-[#f57c00]" size={16} />
-              <span className="font-display font-bold text-xs tracking-tight text-[#0f2942] dark:text-[#dfc380] uppercase">
+              <span className="font-semibold font-bold text-xs tracking-tight text-[#0f2942] dark:text-[#dfc380] uppercase">
                 Statute Details
               </span>
             </div>
@@ -3761,7 +3770,7 @@ export default function VidhaanAIWorkspace() {
               <span className="text-[9px] font-bold text-[#f57c00] tracking-widest uppercase font-mono block mb-1">
                 Parent legislative citation
               </span>
-              <h2 className="text-sm font-bold font-display text-[#0f2942] dark:text-slate-200 leading-snug">
+              <h2 className="text-sm font-bold font-semibold text-[#0f2942] dark:text-slate-200 leading-snug">
                 {selectedSource.act_title}
               </h2>
               {selectedSource.section_title && (
@@ -3840,7 +3849,7 @@ export default function VidhaanAIWorkspace() {
                 <Scale size={24} className="stroke-[2]" />
               </div>
               <div>
-                <h3 className="font-bold text-lg font-display">
+                <h3 className="font-bold text-lg font-semibold">
                   Welcome to Vidhaan AI
                 </h3>
                 <p className="text-[9px] text-slate-350 font-mono tracking-wider uppercase mt-0.5">
