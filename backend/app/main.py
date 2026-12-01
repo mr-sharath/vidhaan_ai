@@ -31,6 +31,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[FRONTEND_URL, "https://vidhaan.vercel.app", "https://vidhaanai.online", "https://www.vidhaanai.online", "https://www.vidhaanai.com", "https://vidhaanai.com"],
+    allow_origin_regex=r"https://([a-z0-9-]+\.)*vercel\.app|https://v0\.app|https://([a-z0-9-]+\.)*v0\.dev|https://([a-z0-9-]+\.)*vidhaanai\.(com|online)",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
