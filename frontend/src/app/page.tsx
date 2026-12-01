@@ -89,6 +89,15 @@ interface UserSession {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+const KB_METADATA_PREFIX = '__KB_UTILIZATION_METADATA__:';
+
+function stripKbMetadata(text: string): string {
+  if (!text) return '';
+  const metaIdx = text.indexOf(KB_METADATA_PREFIX);
+  const clean = metaIdx !== -1 ? text.substring(0, metaIdx) : text;
+  return clean.trim();
+}
+
 export default function VidhaanAIWorkspace() {
   // --- User Auth & State ---
   const [user, setUser] = useState<UserSession | null>(null);
@@ -337,7 +346,27 @@ export default function VidhaanAIWorkspace() {
       });
       if (res.ok) {
         const data = await res.json();
-        setMessages(data);
+        const cleanedMessages: Message[] = (data || []).map((m: any) => {
+          const content = stripKbMetadata(m?.content ?? '');
+          let kbUtilization = m?.kbUtilization;
+          const raw = m?.content ?? '';
+          const metaIdx = raw.indexOf(KB_METADATA_PREFIX);
+          if (metaIdx !== -1 && !kbUtilization) {
+            const rawJson = raw.substring(metaIdx + KB_METADATA_PREFIX.length).trim();
+            try {
+              kbUtilization = JSON.parse(rawJson);
+            } catch {
+              const match = rawJson.match(/\{\s*"utilized"\s*:\s*(true|false)\s*,\s*"explanation"\s*:\s*"([\s\S]*?)"\s*\}/);
+              if (match) {
+                kbUtilization = { utilized: match[1] === 'true', explanation: match[2] };
+              } else {
+                kbUtilization = { utilized: rawJson.includes('true'), explanation: 'Analyzing custom document relevance...' };
+              }
+            }
+          }
+          return { ...m, content, kbUtilization };
+        });
+        setMessages(cleanedMessages);
       }
     } catch (err) {
       console.error("Error fetching message history:", err);
@@ -1225,7 +1254,7 @@ export default function VidhaanAIWorkspace() {
               } else if (currentEvent === 'token') {
                 streamedContent += parsed;
                 
-                let cleanContent = streamedContent;
+                let cleanContent = stripKbMetadata(streamedContent);
                 let kbUtilization = undefined;
                 const metaIdx = streamedContent.indexOf("__KB_UTILIZATION_METADATA__:");
                 if (metaIdx !== -1) {
@@ -1306,38 +1335,62 @@ export default function VidhaanAIWorkspace() {
   };
 
   const renderFormattedMarkdown = (text: string) => {
-    if (!text) return '';
-    
-    return text
-      .split('\n')
-      .map((line) => {
-        let clean = line;
-        
-        // Bold tags
-        clean = clean.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-[#0f2942] dark:text-slate-100 font-bold font-sans">$1</strong>');
-        
-        // Italics
-        clean = clean.replace(/\*([^*]+)\*/g, '<em class="text-slate-600 dark:text-slate-300 italic font-sans">$1</em>');
-        
-        // List styling
-        if (clean.trim().startsWith('- ') || clean.trim().startsWith('* ')) {
-          return `<li class="ml-6 list-disc text-slate-700 dark:text-slate-200 py-0.5 font-sans">${clean.replace(/^[-*]\s+/, '')}</li>`;
+    const cleanText = stripKbMetadata(text);
+    if (!cleanText) return '';
+
+    const lines = cleanText.split('\n');
+    const html: string[] = [];
+    let i = 0;
+
+    const lineToHtml = (line: string): string => {
+      let clean = line;
+      clean = clean.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-[#0f2942] dark:text-slate-100 font-bold font-sans">$1</strong>');
+      clean = clean.replace(/\*([^*]+)\*/g, '<em class="text-slate-600 dark:text-slate-300 italic font-sans">$1</em>');
+      if (clean.trim().startsWith('- ') || clean.trim().startsWith('* ')) {
+        return `<li class="ml-6 list-disc text-slate-700 dark:text-slate-200 py-0.5 font-sans">${clean.replace(/^[-*]\s+/, '')}</li>`;
+      }
+      if (clean.trim().startsWith('### ')) {
+        return `<h3 class="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] mt-4 mb-2 font-semibold flex items-center gap-1.5 uppercase tracking-wide border-t pt-2 border-slate-100 dark:border-[#2c2c2c]">${clean.replace(/^###\s+/, '')}</h3>`;
+      }
+      if (clean.trim().startsWith('## ')) {
+        return `<h2 class="text-base font-bold text-[#0f2942] dark:text-[#dfc380] mt-6 mb-3 border-b border-slate-200 dark:border-[#2c2c2c] pb-1 font-semibold uppercase tracking-widest">${clean.replace(/^##\s+/, '')}</h2>`;
+      }
+      clean = clean.replace(/`([^`]+)`/g, '<code class="bg-[#f7f5f0] dark:bg-[#121212] text-[#0f2942] dark:text-[#dfc380] px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200/60 dark:border-[#2c2c2c]">$1</code>');
+      return `<p class="py-1 leading-relaxed text-slate-700 dark:text-slate-200 font-sans text-[13.5px]">${clean}</p>`;
+    };
+
+    while (i < lines.length) {
+      const t = lines[i].trim();
+      if (t.startsWith('|') && t.endsWith('|') && t.includes('|')) {
+        const tableRows: string[] = [];
+        while (i < lines.length) {
+          const rowT = lines[i].trim();
+          if (!(rowT.startsWith('|') && rowT.endsWith('|') && rowT.includes('|'))) break;
+          tableRows.push(rowT);
+          i++;
         }
-        
-        // Section headers
-        if (clean.trim().startsWith('### ')) {
-          return `<h3 class="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] mt-4 mb-2 font-semibold flex items-center gap-1.5 uppercase tracking-wide border-t pt-2 border-slate-100 dark:border-[#2c2c2c]">${clean.replace(/^###\s+/, '')}</h3>`;
+        const splitRow = (r: string) => r.split('|').filter((_, idx, arr) => idx > 0 && idx < arr.length - 1).map(s => s.trim());
+        const header = splitRow(tableRows[0]);
+        const hasSep = tableRows.length > 1 && /^\s*\|?\s*:?-{1,}\s*\|?\s*$/i.test(tableRows[1]) && tableRows[1].includes('-');
+        const body = hasSep ? tableRows.slice(2) : tableRows.slice(1);
+        let tableHtml = '<div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse">';
+        tableHtml += '<thead><tr>';
+        for (const h of header) tableHtml += `<th class="border border-slate-200 dark:border-[#2c2c2c] bg-slate-50 dark:bg-[#121212] px-2 py-1.5 text-left font-bold text-[#0f2942] dark:text-[#dfc380] whitespace-nowrap">${h}</th>`;
+        tableHtml += '</tr></thead><tbody>';
+        for (const row of body) {
+          const cells = splitRow(row);
+          tableHtml += '<tr>';
+          for (const c of cells) tableHtml += `<td class="border border-slate-200 dark:border-[#2c2c2c] px-2 py-1.5 text-slate-700 dark:text-slate-200">${c}</td>`;
+          tableHtml += '</tr>';
         }
-        if (clean.trim().startsWith('## ')) {
-          return `<h2 class="text-base font-bold text-[#0f2942] dark:text-[#dfc380] mt-6 mb-3 border-b border-slate-200 dark:border-[#2c2c2c] pb-1 font-semibold uppercase tracking-widest">${clean.replace(/^##\s+/, '')}</h2>`;
-        }
-        
-        // Code markers / citations
-        clean = clean.replace(/`([^`]+)`/g, '<code class="bg-[#f7f5f0] dark:bg-[#121212] text-[#0f2942] dark:text-[#dfc380] px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200/60 dark:border-[#2c2c2c]">$1</code>');
-        
-        return `<p class="py-1 leading-relaxed text-slate-700 dark:text-slate-200 font-sans text-[13.5px]">${clean}</p>`;
-      })
-      .join('');
+        tableHtml += '</tbody></table></div>';
+        html.push(tableHtml);
+        continue;
+      }
+      html.push(lineToHtml(lines[i]));
+      i++;
+    }
+    return html.join('');
   };
 
   const renderThreadItem = (t: Thread) => {
