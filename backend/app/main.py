@@ -30,7 +30,7 @@ app = FastAPI(
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_URL, "https://vidhaan.vercel.app", "https://vidhaanai.online", "https://www.vidhaanai.online", "https://www.vidhaanai.com", "https://vidhaanai.com"],
+    allow_origins=[FRONTEND_URL, "https://ui-redesign-9f999ee3c89a4d82.v0.build", "https://vidhaan.vercel.app", "https://vidhaanai.online", "https://www.vidhaanai.online", "https://www.vidhaanai.com", "https://vidhaanai.com"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
