@@ -42,7 +42,8 @@ import {
   FolderOpen,
   Eye,
   EyeOff,
-  ShieldCheck
+  ShieldCheck,
+  Search
 } from 'lucide-react';
 
 interface Source {
@@ -78,6 +79,27 @@ interface Thread {
   title: string;
   is_pinned?: boolean;
   created_at: string;
+}
+
+const placeholderThreadTitles = new Set(['new legal analysis', 'new chat', 'research log', 'untitled research']);
+
+function getThreadDisplayTitle(thread: Thread): string {
+  const title = thread.title?.trim() || '';
+
+  if (!placeholderThreadTitles.has(title.toLocaleLowerCase())) return title;
+
+  const createdAt = new Date(thread.created_at);
+  if (Number.isNaN(createdAt.getTime())) return 'Untitled research';
+
+  const date = createdAt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const time = createdAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return `Untitled research · ${date}, ${time}`;
+}
+
+function makeThreadTitle(query: string): string {
+  const normalized = query.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+  if (!normalized) return 'New research';
+  return normalized.length > 56 ? `${normalized.slice(0, 53).trimEnd()}…` : normalized;
 }
 
 interface UserSession {
@@ -119,6 +141,7 @@ export default function VidhaanAIWorkspace() {
 
   // --- Workspace State ---
   const [threads, setThreads] = useState<Thread[]>([]);
+  const [threadSearchQuery, setThreadSearchQuery] = useState('');
   const [activeThreadId, setActiveThreadId] = useState<string>('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState<string>('');
@@ -387,6 +410,7 @@ export default function VidhaanAIWorkspace() {
       if (res.ok) {
         const data = await res.json();
         setThreads((prev) => [data, ...prev]);
+        setThreadSearchQuery('');
         setActiveThreadId(data.id);
         setMessages([]);
         setWorkspaceView('chat');
@@ -1131,17 +1155,22 @@ export default function VidhaanAIWorkspace() {
 
     // Auto update thread title dynamically if first message in conversation
     if (currentMessages.length === 1 && activeThreadId && user) {
-      const shortTitle = userQuery.length > 30 ? userQuery.substring(0, 30) + '...' : userQuery;
-      // Persist title update to backend
-      fetch(`${API_BASE_URL}/api/threads/${activeThreadId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${user.access_token}`
-        },
-        body: JSON.stringify({ title: shortTitle })
-      }).catch(err => console.error('Failed to update thread title:', err));
-      // We can update the thread title in local list for instant feedback
+      const shortTitle = makeThreadTitle(userQuery);
+      // Persist the title before the post-response thread refresh can read a stale value.
+      try {
+        const titleResponse = await fetch(`${API_BASE_URL}/api/threads/${activeThreadId}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${user.access_token}`
+          },
+          body: JSON.stringify({ title: shortTitle })
+        });
+        if (!titleResponse.ok) throw new Error(`HTTP ${titleResponse.status}`);
+      } catch (err) {
+        console.error('Failed to update thread title:', err);
+      }
+      // Update the thread title locally for immediate feedback.
       setThreads((prev) =>
         prev.map((t) => (t.id === activeThreadId ? { ...t, title: shortTitle } : t))
       );
@@ -1356,7 +1385,7 @@ export default function VidhaanAIWorkspace() {
         return `<h2 class="text-base font-bold text-[#0f2942] dark:text-[#dfc380] mt-6 mb-3 border-b border-slate-200 dark:border-[#2c2c2c] pb-1 font-semibold uppercase tracking-widest">${clean.replace(/^##\s+/, '')}</h2>`;
       }
       clean = clean.replace(/`([^`]+)`/g, '<code class="bg-[#f7f5f0] dark:bg-[#121212] text-[#0f2942] dark:text-[#dfc380] px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200/60 dark:border-[#2c2c2c]">$1</code>');
-      return `<p class="py-1 leading-relaxed text-slate-700 dark:text-slate-200 font-sans text-[13.5px]">${clean}</p>`;
+      return `<p class="py-1 leading-relaxed text-slate-700 dark:text-slate-200 font-sans text-sm">${clean}</p>`;
     };
 
     while (i < lines.length) {
@@ -1405,10 +1434,11 @@ export default function VidhaanAIWorkspace() {
             setWorkspaceView('chat');
           }
         }}
+        aria-current={isActive ? 'page' : undefined}
         className={`group flex items-center justify-between p-2.5 rounded-xl text-xs transition-all cursor-pointer ${
           isActive
-            ? 'bg-[#0f2942]/10 dark:bg-[#dfc380]/10 border-l-[3px] border-[#f57c00] text-[#0f2942] dark:text-[#dfc380] font-bold'
-            : 'hover:bg-slate-100 dark:hover:bg-[#1a1a1a] text-slate-600 dark:text-slate-400'
+            ? 'bg-[#0f2942]/10 dark:bg-[#dfc380]/10 border-l-[3px] border-[#9c5c43] dark:border-[#dfc380] ring-1 ring-inset ring-[#9c5c43]/25 dark:ring-[#dfc380]/25 text-[#0f2942] dark:text-[#dfc380] font-bold shadow-xs'
+            : 'hover:bg-slate-100 dark:hover:bg-[#1a1a1a] text-slate-700 dark:text-slate-300'
         }`}
       >
         {isEditing ? (
@@ -1450,7 +1480,7 @@ export default function VidhaanAIWorkspace() {
                 size={14}
                 className={isActive ? 'text-[#f57c00]' : 'text-slate-400'}
               />
-              <span className="truncate pr-2 font-sans font-medium">{t.title || 'New chat'}</span>
+              <span className="truncate pr-2 font-sans font-medium" title={getThreadDisplayTitle(t)}>{getThreadDisplayTitle(t)}</span>
             </div>
             
             <div className="flex items-center gap-2 md:gap-1 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
@@ -3021,6 +3051,11 @@ export default function VidhaanAIWorkspace() {
 
   // --- RENDER DUAL PERSISTENT WORKSPACE ---
   const activeChat = threads.find((t) => t.id === activeThreadId);
+  const normalizedThreadSearch = threadSearchQuery.trim().toLocaleLowerCase();
+  const matchesThreadSearch = (thread: Thread) =>
+    getThreadDisplayTitle(thread).toLocaleLowerCase().includes(normalizedThreadSearch);
+  const pinnedThreads = threads.filter((thread) => thread.is_pinned && matchesThreadSearch(thread));
+  const recentThreads = threads.filter((thread) => !thread.is_pinned && matchesThreadSearch(thread));
 
   return (
     <div className={`workspace-shell flex flex-row h-screen w-screen overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] text-slate-800 dark:text-slate-100 fixed inset-0 ${darkMode ? 'dark' : ''}`}>
@@ -3045,7 +3080,7 @@ export default function VidhaanAIWorkspace() {
               <span className="font-semibold font-bold text-sm tracking-wide text-slate-900 dark:text-white uppercase block">
                 Vidhaan AI
               </span>
-              <div className="text-[8px] text-slate-500 dark:text-slate-400 font-sans -mt-0.5 uppercase tracking-wider font-bold">
+              <div className="text-[10px] text-slate-600 dark:text-slate-400 font-sans -mt-0.5 uppercase tracking-wider font-semibold">
                 version 0.3
               </div>
             </div>
@@ -3089,35 +3124,52 @@ export default function VidhaanAIWorkspace() {
           </button>
         </div>
 
+        <div className="px-3 pt-1 pb-2 shrink-0" role="search">
+          <label htmlFor="conversation-search" className="sr-only">Search conversations</label>
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#121212] px-3 focus-within:border-[#9c5c43] dark:focus-within:border-[#dfc380] transition-colors">
+            <Search size={14} aria-hidden="true" className="text-slate-500 shrink-0" />
+            <input
+              id="conversation-search"
+              type="search"
+              value={threadSearchQuery}
+              onChange={(event) => setThreadSearchQuery(event.target.value)}
+              placeholder="Find a conversation"
+              className="w-full min-w-0 bg-transparent py-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-500 outline-none"
+            />
+          </div>
+        </div>
+
         {/* Scrollable Threads List */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1">
-          {/* Pinned Threads */}
-          {threads.some((t) => t.is_pinned) && (
+        <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1" aria-label="Conversation list">
+          {pinnedThreads.length > 0 && (
             <div className="mb-4">
-              <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 flex items-center gap-1.5 select-none">
-                <Pin size={10} className="text-amber-500 fill-amber-500" />
-                <span>Pinned Conversations</span>
+              <div className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 flex items-center gap-1.5 select-none">
+                <Pin size={11} className="text-amber-600 dark:text-amber-400 fill-amber-500" />
+                <span>Pinned</span>
               </div>
-              <div className="space-y-1">
-                {threads
-                  .filter((t) => t.is_pinned)
-                  .map((t) => renderThreadItem(t))}
+              <div className="flex flex-col gap-1">
+                {pinnedThreads.map((thread) => renderThreadItem(thread))}
               </div>
             </div>
           )}
 
-          {/* Regular Threads */}
-          <div>
-            <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 select-none">
-              Recent Research Logs
+          {recentThreads.length > 0 && (
+            <div>
+              <div className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 select-none">
+                Recent
+              </div>
+              <div className="flex flex-col gap-1">
+                {recentThreads.map((thread) => renderThreadItem(thread))}
+              </div>
             </div>
-            <div className="space-y-1">
-              {threads
-                .filter((t) => !t.is_pinned)
-                .map((t) => renderThreadItem(t))}
-            </div>
-          </div>
-        </div>
+          )}
+
+          {pinnedThreads.length === 0 && recentThreads.length === 0 && (
+            <p className="px-3 py-5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              {normalizedThreadSearch ? 'No conversations match your search.' : 'Your research conversations will appear here.'}
+            </p>
+          )}
+        </nav>
 
         {/* Workspace Theme Toggle Footer */}
         <div className="p-3.5 border-t border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#0d0d0d] flex items-center justify-between shrink-0 select-none">
@@ -3203,7 +3255,7 @@ export default function VidhaanAIWorkspace() {
             </button>
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] truncate font-sans">
-                {activeChat ? activeChat.title : 'Research Log'}
+                {activeChat ? getThreadDisplayTitle(activeChat) : 'Research Log'}
               </h2>
             </div>
           </div>
@@ -3282,7 +3334,7 @@ export default function VidhaanAIWorkspace() {
               </div>
             </div>
           ) : (
-            <div className="max-w-5xl mx-auto space-y-6">
+            <div className="max-w-4xl mx-auto space-y-6">
               {messages.map((msg, index) => {
                 const isUser = msg.role === 'user';
                 return (
@@ -3294,7 +3346,7 @@ export default function VidhaanAIWorkspace() {
                   >
                     {/* Message Bubble */}
                     <div
-                      className={`w-full max-w-[95%] sm:max-w-5xl p-4 sm:p-5 rounded-2xl ${
+                      className={`w-full max-w-[95%] sm:max-w-4xl p-4 sm:p-5 rounded-2xl ${
                         isUser
                           ? 'bg-[#eae6d8] dark:bg-[#252525] text-[#0f2942] dark:text-slate-100 rounded-tr-none border border-[#e0daca] dark:border-[#333333]'
                           : 'bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-100 rounded-tl-none border border-slate-200 dark:border-[#2c2c2c] shadow-xs'
@@ -3412,17 +3464,19 @@ export default function VidhaanAIWorkspace() {
 
                       {/* Content Area */}
                       {isUser ? (
-                        <p className="whitespace-pre-line text-[13.5px] leading-relaxed font-sans font-medium">
+                        <p className="max-w-[72ch] whitespace-pre-line text-sm leading-relaxed font-sans font-medium">
                           {msg.content}
                         </p>
                       ) : (
                         <div>
-                          <div 
-                            className="text-[13.5px] font-sans space-y-1.5"
-                            dangerouslySetInnerHTML={{
-                              __html: renderFormattedMarkdown(msg.content)
-                            }}
-                          />
+                          <div className="max-w-[72ch]">
+                            <div
+                              className="text-sm font-sans space-y-1.5"
+                              dangerouslySetInnerHTML={{
+                                __html: renderFormattedMarkdown(msg.content)
+                              }}
+                            />
+                          </div>
                           
                           {msg.kbUtilization && (
                             <div className="mt-3 p-3 bg-slate-50 dark:bg-[#121212]/50 border border-slate-150 dark:border-[#2c2c2c] rounded-xl flex items-start gap-2.5 max-w-2xl text-[11px] animate-fade-in select-none">
@@ -3469,47 +3523,52 @@ export default function VidhaanAIWorkspace() {
                         </div>
                       )}
 
-                      {/* Cited Sources Panel (Hypertexts mapping PDF name) */}
+                      {/* Cited Sources Panel */}
                       {!isUser && msg.sources && msg.sources.length > 0 && (
-                        <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-[#2c2c2c]">
-                          <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-2 font-mono">
-                            <BookOpen size={14} className="text-[#f57c00] shrink-0" />
-                            <span>Primary Sources & Reference Citations</span>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
+                        <details className="group mt-4 border-t border-slate-200 dark:border-[#2c2c2c] pt-3.5">
+                          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#9c5c43] dark:hover:text-[#dfc380] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c5c43]">
+                            <BookOpen size={15} aria-hidden="true" className="text-[#9c5c43] dark:text-[#dfc380] shrink-0" />
+                            <span>Sources & citations</span>
+                            <span className="rounded-full bg-slate-100 dark:bg-[#252525] px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                              {msg.sources.length}
+                            </span>
+                            <span className="ml-auto text-[11px] font-medium text-slate-600 dark:text-slate-400 group-open:hidden">Show sources</span>
+                            <span className="ml-auto hidden text-[11px] font-medium text-slate-600 dark:text-slate-400 group-open:inline">Hide sources</span>
+                          </summary>
+                          <div className="flex flex-wrap gap-2 pt-3">
                             {msg.sources.map((src, sIdx) => {
                               const filename = src.pdf_name || (src.metadata?.source_file ? src.metadata.source_file.split('/').pop() : "Statute.pdf") || "Statute.pdf";
                               const snippet = src.snippets && src.snippets.length > 0 ? src.snippets[0] : "";
                               const citationKey = `${src.act_title}-${src.section_title}-${snippet}`;
                               const isPinned = pinnedCitationIds.has(citationKey);
-                              
+
                               return (
                                 <div key={sIdx} className="flex items-center bg-[#fdfbf7] dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-lg shadow-2xs overflow-hidden">
                                   <button
                                     onClick={() => handleSourceClick(src)}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#0f2942] dark:text-slate-200 hover:text-[#f57c00] font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-[#1a1a1a] border-r border-slate-200 dark:border-[#2c2c2c] transition-all"
+                                    className="flex items-center gap-1.5 px-3 py-2 text-xs text-[#0f2942] dark:text-slate-200 hover:text-[#9c5c43] dark:hover:text-[#dfc380] font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-[#1a1a1a] border-r border-slate-200 dark:border-[#2c2c2c] transition-all"
                                     title="View statute details"
                                   >
-                                    <BookOpen size={11} className="text-[#f57c00] shrink-0" />
-                                    <span className="font-bold text-slate-800 dark:text-slate-200 hover:text-[#f57c00] transition-colors">{filename.replace(/\.pdf$/i, '')}</span>
-                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono font-medium shrink-0">({src.section_title || 'Section'})</span>
-                                    <ExternalLink size={9} className="opacity-65 shrink-0" />
+                                    <BookOpen size={12} aria-hidden="true" className="text-[#9c5c43] dark:text-[#dfc380] shrink-0" />
+                                    <span className="font-semibold text-slate-800 dark:text-slate-200">{filename.replace(/\.pdf$/i, '')}</span>
+                                    <span className="text-[11px] text-slate-600 dark:text-slate-400 font-medium shrink-0">({src.section_title || 'Section'})</span>
+                                    <ExternalLink size={10} aria-hidden="true" className="opacity-65 shrink-0" />
                                   </button>
                                   <button
                                     onClick={() => handlePinCitation(src)}
-                                    className={`px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-[#1a1a1a] cursor-pointer transition-all flex items-center gap-1 text-[10px] font-bold ${
-                                      isPinned ? 'text-amber-500 hover:text-amber-600' : 'text-slate-400 hover:text-slate-650'
+                                    className={`px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-[#1a1a1a] cursor-pointer transition-all flex items-center gap-1 text-[11px] font-semibold ${
+                                      isPinned ? 'text-amber-700 dark:text-amber-400' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                                     }`}
                                     title={isPinned ? "Unpin citation from My Notebook" : "Pin citation to My Notebook"}
                                   >
-                                    <Pin size={10} className={isPinned ? 'fill-amber-500 stroke-[2]' : 'stroke-[2]'} />
+                                    <Pin size={11} className={isPinned ? 'fill-amber-500 stroke-[2]' : 'stroke-[2]'} />
                                     <span>{isPinned ? 'Pinned' : 'Pin'}</span>
                                   </button>
                                 </div>
                               );
                             })}
                           </div>
-                        </div>
+                        </details>
                       )}
 
                       {/* Interactive suggested questions rendered ONLY at the bottom of the latest Assistant bubble */}

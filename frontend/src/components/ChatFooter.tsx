@@ -9,7 +9,7 @@ export interface ChatFooterProps {
   input: string;
   setInput: (v: string) => void;
   onSubmit: (e?: FormEvent) => void;
-  kbs: Array<{ id: string; name: string; status: string; documents?: any[] }>;
+  kbs: Array<{ id: string; name: string; status: string; documents?: unknown[] }>;
   selectedKbId: string;
   setSelectedKbId: (v: string) => void;
   augmentedMode: boolean;
@@ -43,23 +43,27 @@ export function ChatFooter({
           <Button
             type="button"
             variant="outline"
-            onMouseDown={(e) => {
-              e.preventDefault();
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
               if (!isStreaming) setShowModeDropdown(!showModeDropdown);
             }}
             className="h-8 w-auto min-w-0 px-2.5 py-1 bg-white dark:bg-[#121212] border-slate-200 dark:border-[#2c2c2c] rounded-lg text-[10px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#252525] shadow-3xs"
-            title={augmentedMode ? 'Statutory Search active (Augmented RAG)' : 'Direct LLM active (No statutory context)'}
+            title={augmentedMode ? 'Search statutory sources with RAG' : 'Answer directly without statutory retrieval'}
+            aria-label={augmentedMode ? 'Search mode: RAG' : 'Search mode: direct answer'}
+            aria-expanded={showModeDropdown}
             disabled={isStreaming}
           >
             {augmentedMode ? (
               <>
                 <Database size={11} className="text-[#f57c00]" />
-                <span>RAG</span>
+                <span className="hidden sm:inline">RAG search</span>
+                <span className="sm:hidden">RAG</span>
               </>
             ) : (
               <>
                 <Cpu size={11} className="text-[#0f2942] dark:text-slate-400" />
-                <span>Direct</span>
+                <span className="hidden sm:inline">Direct answer</span>
+                <span className="sm:hidden">Direct</span>
               </>
             )}
             <span className="text-[7px] text-slate-400">▼</span>
@@ -80,8 +84,8 @@ export function ChatFooter({
                   type="button"
                   variant={augmentedMode ? 'default' : 'outline'}
                   className="flex items-center gap-1.5 w-full px-2.5 py-1.5 text-left text-[10px] font-bold justify-start"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
                     setAugmentedMode(true);
                     setShowModeDropdown(false);
                   }}
@@ -93,8 +97,8 @@ export function ChatFooter({
                   type="button"
                   variant={!augmentedMode ? 'default' : 'outline'}
                   className="flex items-center gap-1.5 w-full px-2.5 py-1.5 text-left text-[10px] font-bold justify-start"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
                     setAugmentedMode(false);
                     setShowModeDropdown(false);
                   }}
@@ -109,13 +113,16 @@ export function ChatFooter({
 
         {/* Custom Knowledge Base Selector */}
         <div className="relative shrink-0 flex items-center mr-2 border-r border-slate-200 dark:border-[#2c2c2c] pr-2">
+          <label htmlFor="knowledge-scope" className="sr-only">Knowledge source</label>
           <select
+            id="knowledge-scope"
+            aria-label="Knowledge source"
             value={selectedKbId}
             onChange={(e) => setSelectedKbId(e.target.value)}
-            className="appearance-none bg-white dark:bg-[#121212] hover:bg-slate-100 dark:hover:bg-[#252525] border border-slate-200 dark:border-[#2c2c2c] rounded-lg pl-2 pr-6 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer focus:outline-none focus:ring-0 leading-tight transition-colors shadow-3xs"
-            title="Select Custom Knowledge Base Vault"
+            className="appearance-none bg-white dark:bg-[#121212] hover:bg-slate-100 dark:hover:bg-[#252525] border border-slate-200 dark:border-[#2c2c2c] rounded-lg pl-2 pr-6 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-0 leading-tight transition-colors shadow-3xs"
+            title="Choose public sources or a custom vault"
           >
-            <option value="none">📁 Public Knowledge Only</option>
+            <option value="none">Public sources</option>
             {kbs
               .filter((k) => k.status === 'ready')
               .map((k) => (
@@ -133,6 +140,7 @@ export function ChatFooter({
 
         {/* Input textarea */}
         <Textarea
+          aria-label="Ask a legal research question"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -158,14 +166,21 @@ export function ChatFooter({
         </Button>
       </form>
 
-      {/* Disclaimer + engine badge */}
-      <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between mt-3 text-[10px] text-slate-400 dark:text-slate-500 gap-2 font-mono">
-        <div className="flex items-center gap-1.5 leading-normal text-center sm:text-left">
-          <Info size={10} className="text-[#f57c00] shrink-0 font-bold" />
-          <span>Vidhaan AI can make mistakes and may generate inaccurate case laws. This is for research purposes only and does not constitute official legal advice. Verify important information.</span>
+      {isStreaming && (
+        <div role="status" aria-live="polite" className="max-w-5xl mx-auto flex items-center gap-2 pt-2 text-xs text-slate-700 dark:text-slate-300">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#9c5c43] dark:bg-[#dfc380] animate-pulse" />
+          <span>{statusMessage || 'Researching legal sources…'}</span>
         </div>
-        <div className="flex items-center gap-1 shrink-0 text-center sm:text-right">
-          <span className="text-[#f57c00] font-bold shrink-0">Engine:</span>
+      )}
+
+      {/* Disclaimer + engine badge */}
+      <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between mt-3 text-[11px] text-slate-600 dark:text-slate-400 gap-2 font-sans leading-relaxed">
+        <div className="flex items-center gap-2 text-center sm:text-left">
+          <Info size={12} aria-hidden="true" className="text-[#9c5c43] dark:text-[#dfc380] shrink-0" />
+          <span>Vidhaan AI can make mistakes and may generate inaccurate case laws. For research only; this is not legal advice. Verify important information.</span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0 text-center sm:text-right">
+          <span className="text-[#9c5c43] dark:text-[#dfc380] font-semibold shrink-0">Engine:</span>
           <span>
             {augmentedMode
               ? 'Augmented RAG (Grounded)'
