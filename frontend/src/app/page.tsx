@@ -3023,7 +3023,7 @@ export default function VidhaanAIWorkspace() {
   const activeChat = threads.find((t) => t.id === activeThreadId);
 
   return (
-    <div className={`flex flex-row h-screen w-screen overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] text-slate-800 dark:text-slate-100 fixed inset-0 ${darkMode ? 'dark' : ''}`}>
+    <div className={`workspace-shell flex flex-row h-screen w-screen overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] text-slate-800 dark:text-slate-100 fixed inset-0 ${darkMode ? 'dark' : ''}`}>
       
       {/* ================================================================= */}
       {/* 1. LEFT SIDEBAR: ACTIVE DATABASE THREADS & AUTH                   */}

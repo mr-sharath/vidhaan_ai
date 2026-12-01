@@ -33,7 +33,7 @@ export function ChatFooter({
   const [showModeDropdown, setShowModeDropdown] = useState(false);
 
   return (
-    <div className="border-t border-slate-200 dark:border-[#2c2c2c] p-4 sm:p-6 bg-white dark:bg-[#1a1a1a] shrink-0">
+    <div className="chat-composer border-t border-slate-200 dark:border-[#2c2c2c] p-4 sm:p-6 bg-white dark:bg-[#1a1a1a] shrink-0">
       <form
         onSubmit={onSubmit}
         className="max-w-5xl mx-auto relative flex items-center bg-[#f7f5f0] dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 focus-within:border-[#f57c00] transition-all"
@@ -136,7 +136,7 @@ export function ChatFooter({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault();
               onSubmit(e as unknown as FormEvent);
             }

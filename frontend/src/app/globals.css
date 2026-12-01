@@ -57,39 +57,40 @@
 }
 
 :root {
-  /* Vidhaan brand mapped onto shadcn tokens */
-  --background: #fdfbf7;        /* Premium cream parchment */
-  --foreground: #1e293b;        /* Deep slate */
+  /* Warm, restrained light surfaces with high-contrast ink and a muted terracotta accent. */
+  color-scheme: light;
+  --background: #f8f8f6;
+  --foreground: #252522;
   --card: #ffffff;
-  --card-foreground: #1e293b;
+  --card-foreground: #252522;
   --popover: #ffffff;
-  --popover-foreground: #1e293b;
-  --primary: #0f2942;           /* Ashoka navy */
-  --primary-foreground: #f8fafc;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f2942;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #fff4e5;            /* soft saffron wash */
-  --accent-foreground: #b45309;
-  --destructive: #dc2626;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #f57c00;              /* saffron focus */
-  --chart-1: #0f2942;
-  --chart-2: #f57c00;
-  --chart-3: #1a365d;
-  --chart-4: #dd6b20;
-  --chart-5: #64748b;
-  --radius: 0.75rem;
-  --sidebar: #f8fafc;
-  --sidebar-foreground: #1e293b;
-  --sidebar-primary: #0f2942;
-  --sidebar-primary-foreground: #f8fafc;
-  --sidebar-accent: #fff4e5;
-  --sidebar-accent-foreground: #b45309;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #f57c00;
+  --popover-foreground: #252522;
+  --primary: #3f5147;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f1ed;
+  --secondary-foreground: #343b35;
+  --muted: #f0f1ed;
+  --muted-foreground: #73766f;
+  --accent: #f4ece7;
+  --accent-foreground: #98543d;
+  --destructive: #b83e3e;
+  --border: #e7e7e2;
+  --input: #e1e2dc;
+  --ring: #a8664d;
+  --chart-1: #3f5147;
+  --chart-2: #a8664d;
+  --chart-3: #73887b;
+  --chart-4: #c28c70;
+  --chart-5: #85877f;
+  --radius: 0.8rem;
+  --sidebar: #f4f4f1;
+  --sidebar-foreground: #343632;
+  --sidebar-primary: #3f5147;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eceee9;
+  --sidebar-accent-foreground: #343b35;
+  --sidebar-border: #e6e7e1;
+  --sidebar-ring: #a8664d;
 }
 
 .dark {
@@ -205,5 +206,128 @@ a {
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Authenticated workbench: quiet surfaces, clear hierarchy, restrained brand accents. */
+.workspace-shell {
+  --workbench-canvas: #f8f8f6;
+  --workbench-surface: #ffffff;
+  --workbench-sidebar: #f4f4f1;
+  --workbench-line: #e7e7e2;
+  --workbench-ink: #282925;
+  --workbench-muted: #777972;
+  --workbench-accent: #9c5c43;
+  background: var(--workbench-canvas);
+  color: var(--workbench-ink);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.workspace-shell:not(.dark) [class*="bg-[#fdfbf7]"],
+.workspace-shell:not(.dark) [class*="bg-[#faf8f5]"],
+.workspace-shell:not(.dark) [class*="bg-[#f7f5f0]"],
+.workspace-shell:not(.dark) [class*="bg-[#eae6d8]"] {
+  background-color: var(--workbench-canvas) !important;
+}
+.workspace-shell:not(.dark) [class*="bg-[#f8fafc]"],
+.workspace-shell:not(.dark) [class*="bg-slate-50"] {
+  background-color: var(--workbench-sidebar) !important;
+}
+.workspace-shell:not(.dark) [class*="bg-white"] {
+  background-color: var(--workbench-surface) !important;
+}
+.workspace-shell:not(.dark) [class*="border-slate-200"],
+.workspace-shell:not(.dark) [class*="border-slate-100"],
+.workspace-shell:not(.dark) [class*="border-[#2c2c2c]"],
+.workspace-shell:not(.dark) [class*="border-[#e0daca]"] {
+  border-color: var(--workbench-line) !important;
+}
+.workspace-shell:not(.dark) [class*="text-[#0f2942]"],
+.workspace-shell:not(.dark) [class*="text-slate-900"],
+.workspace-shell:not(.dark) [class*="text-slate-850"] {
+  color: var(--workbench-ink) !important;
+}
+.workspace-shell:not(.dark) [class*="text-[#f57c00]"],
+.workspace-shell:not(.dark) [class*="text-amber-600"],
+.workspace-shell:not(.dark) [class*="text-amber-500"] {
+  color: var(--workbench-accent) !important;
+}
+.workspace-shell:not(.dark) [class*="bg-[#0f2942]"] {
+  background-color: #3f5147 !important;
+  color: #ffffff !important;
+}
+.workspace-shell:not(.dark) [class*="bg-[#0f2942]"]:hover {
+  background-color: #34453b !important;
+}
+.workspace-shell:not(.dark) [class*="border-[#f57c00]"] {
+  border-color: #c49a87 !important;
+}
+.workspace-shell:not(.dark) :is(input, textarea, select) {
+  border-color: var(--workbench-line);
+}
+.workspace-shell:not(.dark) :is(input, textarea, select):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--workbench-accent), transparent 65%);
+  outline-offset: 1px;
+}
+.workspace-shell > div:first-child {
+  background: var(--workbench-sidebar);
+  border-color: var(--workbench-line);
+}
+.workspace-shell > div:first-child > div:first-child,
+.workspace-shell > div:first-child > div:last-child {
+  background: var(--workbench-surface);
+  border-color: var(--workbench-line);
+}
+.workspace-shell:not(.dark) .chat-composer {
+  background: linear-gradient(180deg, rgba(248, 248, 246, 0.88), #f8f8f6);
+  border-color: var(--workbench-line);
+}
+.workspace-shell:not(.dark) .chat-composer form {
+  background: var(--workbench-surface);
+  border: 1px solid #dedfd9;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(32, 34, 29, 0.07);
+  padding: 10px 12px;
+}
+.workspace-shell .chat-composer textarea {
+  min-height: 48px;
+  padding: 12px 8px;
+  font-size: 14px;
+}
+.workspace-shell .chat-composer button[type="submit"] {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.workspace-shell:not(.dark) header {
+  border-color: var(--workbench-line);
+}
+.workspace-shell button,
+.workspace-shell a {
+  transition-duration: 160ms;
+}
+.workspace-shell :is(button, a):focus-visible {
+  outline-color: #a8664d;
+}
+
+@media (max-width: 640px) {
+  .workspace-shell .chat-composer {
+    padding: 12px;
+  }
+  .workspace-shell .chat-composer form {
+    flex-wrap: wrap;
+    gap: 8px;
+    border-radius: 16px;
+  }
+  .workspace-shell .chat-composer textarea {
+    order: 1;
+    flex-basis: 100%;
+    min-height: 44px;
+    padding: 6px 4px;
+  }
+  .workspace-shell .chat-composer form > button[type="submit"] {
+    order: 2;
+    margin-left: auto;
   }
 }
