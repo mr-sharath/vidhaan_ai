@@ -3,6 +3,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import PWAInstallBanner from './components/PWAInstallBanner';
+import { AuthModal } from '@/components/AuthModal';
+import { WelcomeModal } from '@/components/WelcomeModal';
+import { SourceDrawer } from '@/components/SourceDrawer';
+import { ChatFooter } from '@/components/ChatFooter';
+import { NotebookDrawer } from '@/components/NotebookDrawer';
 import {
   Scale,
   Database,
@@ -110,9 +115,22 @@ export default function VidhaanAIWorkspace() {
   const [input, setInput] = useState<string>('');
   const [augmentedMode, setAugmentedMode] = useState<boolean>(true);
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
-  const [showModeDropdown, setShowModeDropdown] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('vidhaan_sidebar_open');
+      return saved !== 'false'; // default to true
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const isLarge = window.matchMedia('(min-width: 768px)').matches;
+      if (isLarge) setSidebarOpen(true); // desktop always open unless explicitly closed
+      localStorage.setItem('vidhaan_sidebar_open', String(sidebarOpen));
+    }
+  }, [sidebarOpen]);
   
   // Inline Thread Editing State
   const [editingThreadId, setEditingThreadId] = useState<string>('');
@@ -2227,117 +2245,23 @@ export default function VidhaanAIWorkspace() {
           </div>
         </footer>
 
-        {/* Secure Credentials Auth Modal Pop-up */}
-        {showAuthModal && (
-          <div className="fixed inset-0 bg-[#0f2942]/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden animate-slide-in">
-              <div className="bg-[#0f2942] text-white p-6 border-b-4 border-[#f57c00] flex justify-between items-center">
-                <div>
-                  <h3 className="font-bold text-lg font-semibold">
-                    {authMode === 'signin' ? 'Secure Account Sign In' : 'Create Research Account'}
-                  </h3>
-                  <p className="text-xs text-slate-300 font-mono tracking-wider uppercase mt-0.5">
-                    {authMode === 'signin' ? 'Sovereign Legal Workbench Access' : 'Register Secure Database Credentials'}
-                  </p>
-                </div>
-                <button 
-                  onClick={() => {
-                    setShowAuthModal(false);
-                    setAuthPassword('');
-                    setAuthError('');
-                  }}
-                  className="text-slate-400 hover:text-white transition-colors cursor-pointer text-sm font-bold p-1"
-                >
-                  ✕
-                </button>
-              </div>
-              
-              <form onSubmit={handleAuthSubmit} className="p-6 space-y-4">
-                {authError && (
-                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs font-semibold flex items-center gap-2">
-                    <AlertCircle size={14} className="shrink-0" />
-                    <span className="leading-snug">{authError}</span>
-                  </div>
-                )}
-                
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-600 uppercase tracking-wide block">Enter Email Address</label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="e.g. user@vidhaan.ai"
-                    value={authEmail}
-                    onChange={(e) => setAuthEmail(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#f57c00] focus:bg-white transition-all font-sans"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-600 uppercase tracking-wide block">Enter Password</label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      placeholder="••••••••"
-                      value={authPassword}
-                      onChange={(e) => setAuthPassword(e.target.value)}
-                      className="w-full pl-4 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#f57c00] focus:bg-white transition-all font-sans"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-[#dfc380] cursor-pointer transition-colors"
-                      title={showPassword ? "Hide Password" : "Show Password"}
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="w-full py-3 bg-[#0f2942] hover:bg-[#1a365d] disabled:bg-slate-300 text-white font-bold rounded-xl text-sm shadow-sm hover:shadow active:scale-[0.99] transition-all cursor-pointer mt-2"
-                >
-                  {authLoading 
-                    ? (authMode === 'signin' ? "Initializing secure session..." : "Creating database credentials...") 
-                    : (authMode === 'signin' ? "Verify & Sign In" : "Register & Sign Up")}
-                </button>
-
-                <div className="text-[11px] text-center text-slate-500 font-sans mt-2 leading-relaxed">
-                  By signing in, you agree to our{' '}
-                  <Link href="/terms" target="_blank" className="text-[#f57c00] hover:underline font-bold">
-                    Terms and Conditions
-                  </Link>{' '}
-                  and{' '}
-                  <Link href="/privacy" target="_blank" className="text-[#f57c00] hover:underline font-bold">
-                    Privacy Policy
-                  </Link>.
-                </div>
-
-                <div className="text-center pt-1 border-t border-slate-100 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
-                      setAuthError('');
-                    }}
-                    className="text-xs font-bold text-[#f57c00] hover:text-[#e06b00] hover:underline transition-colors cursor-pointer"
-                  >
-                    {authMode === 'signin' 
-                      ? "Need a secure account? Register & Sign Up" 
-                      : "Already have an account? Sign In"}
-                  </button>
-                </div>
-                
-                <p className="text-[10px] text-center text-slate-400 leading-relaxed font-sans mt-3">
-                  Disclaimer: Secure institutional authentication. User credentials and threads are securely saved back to the primary PostgreSQL node.
-                </p>
-              </form>
-            </div>
-          </div>
-        )}
+        {/* Secure Credentials Auth Modal Pop-up (shadcn/ui Dialog) */}
+        <AuthModal
+          open={showAuthModal}
+          onOpenChange={setShowAuthModal}
+          authMode={authMode}
+          onModeToggle={() => {
+            setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+            setAuthError('');
+          }}
+          email={authEmail}
+          onEmailChange={setAuthEmail}
+          password={authPassword}
+          onPasswordChange={setAuthPassword}
+          loading={authLoading}
+          error={authError}
+          onSubmit={handleAuthSubmit}
+        />
       </div>
     );
   }
@@ -2550,17 +2474,13 @@ export default function VidhaanAIWorkspace() {
           </div>
 
           {/* Mobile notebook drawer citations */}
-          {notebookSidebarOpen && (
-            <div 
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-20 md:hidden animate-fade-in"
-              onClick={() => setNotebookSidebarOpen(false)}
-            />
-          )}
-          <div className={`fixed inset-y-0 left-0 top-16 w-[85%] max-w-[340px] bg-[#faf8f5] dark:bg-[#0d0d0d] border-r border-slate-200 dark:border-[#2c2c2c] z-30 flex flex-col overflow-hidden md:hidden transition-transform duration-300 shadow-2xl ${
-            notebookSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}>
+          {/* Mobile notebook drawer citations */}
+          <NotebookDrawer
+            open={notebookSidebarOpen}
+            onOpenChange={setNotebookSidebarOpen}
+          >
             {renderCitationsList()}
-          </div>
+          </NotebookDrawer>
 
           {/* Text Editor Board */}
           <div className="flex-1 p-6 overflow-hidden flex flex-col bg-white dark:bg-[#121212]">
@@ -3585,323 +3505,52 @@ export default function VidhaanAIWorkspace() {
           <div ref={chatEndRef} />
         </div>
 
-        {/* central workspace footer with global disclaimer */}
-        <div className="border-t border-slate-200 dark:border-[#2c2c2c] p-4 sm:p-6 bg-white dark:bg-[#1a1a1a] shrink-0">
-          <form onSubmit={handleSendMessage} className="max-w-5xl mx-auto relative flex items-center bg-[#f7f5f0] dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 focus-within:border-[#f57c00] transition-all">
-            <div className="relative shrink-0 mr-2 border-r border-slate-200 dark:border-[#2c2c2c] pr-2">
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault(); // Prevents focus theft, keeping mobile keyboard open!
-                  if (!isStreaming) setShowModeDropdown(!showModeDropdown);
-                }}
-                className="flex items-center gap-1.5 px-2 py-1 bg-white hover:bg-slate-100 dark:bg-[#121212] dark:hover:bg-[#252525] border border-slate-200 dark:border-[#2c2c2c] rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer transition-all shadow-3xs text-[10px] font-bold"
-                title={augmentedMode ? "Statutory Search active (Augmented RAG)" : "Direct LLM active (No statutory context)"}
-              >
-                {augmentedMode ? (
-                  <>
-                    <Database size={11} className="text-[#f57c00]" />
-                    <span>RAG</span>
-                  </>
-                ) : (
-                  <>
-                    <Cpu size={11} className="text-[#0f2942] dark:text-slate-400" />
-                    <span>Direct</span>
-                  </>
-                )}
-                <span className="text-[7px] text-slate-400">▼</span>
-              </button>
-
-              {/* Custom mode dropdown to prevent keypad collapse */}
-              {showModeDropdown && (
-                <>
-                  <div 
-                    className="fixed inset-0 z-10" 
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setShowModeDropdown(false);
-                    }}
-                  />
-                  <div className="absolute bottom-full left-0 mb-1 w-28 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-lg shadow-lg z-20 py-1 overflow-hidden">
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setAugmentedMode(true);
-                        setShowModeDropdown(false);
-                      }}
-                      className={`flex items-center gap-1.5 w-full px-2.5 py-1.5 text-left text-[10px] font-bold transition-colors cursor-pointer ${
-                        augmentedMode 
-                          ? 'bg-amber-500/10 text-[#f57c00]' 
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <Database size={11} className="text-[#f57c00]" />
-                      <span>RAG Mode</span>
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setAugmentedMode(false);
-                        setShowModeDropdown(false);
-                      }}
-                      className={`flex items-center gap-1.5 w-full px-2.5 py-1.5 text-left text-[10px] font-bold transition-colors cursor-pointer ${
-                        !augmentedMode 
-                          ? 'bg-slate-100 dark:bg-[#1a1a1a] text-[#0f2942] dark:text-[#dfc380]' 
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <Cpu size={11} className="text-[#0f2942] dark:text-slate-400" />
-                      <span>Direct LLM</span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Custom Knowledge Base Selector Dropdown */}
-            <div className="relative shrink-0 flex items-center mr-2 border-r border-slate-200 dark:border-[#2c2c2c] pr-2">
-              <select
-                value={selectedKbId}
-                onChange={(e) => setSelectedKbId(e.target.value)}
-                className="appearance-none bg-white dark:bg-[#121212] hover:bg-slate-100 dark:hover:bg-[#252525] border border-slate-200 dark:border-[#2c2c2c] rounded-lg pl-2 pr-6 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer focus:outline-none focus:ring-0 leading-tight transition-colors shadow-3xs"
-                title="Select Custom Knowledge Base Vault"
-              >
-                <option value="none">📁 Public Knowledge Only</option>
-                {kbs
-                  .filter(k => k.status === 'ready')
-                  .map(k => (
-                    <option key={k.id} value={k.id}>
-                      📁 {k.name} ({k.documents?.length || 0})
-                    </option>
-                  ))
-                }
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400 dark:text-slate-500">
-                <svg className="fill-current h-2.5 w-2.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                  <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
-                </svg>
-              </div>
-            </div>
-
-            <textarea
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-              placeholder="Ask a legal statutory question (e.g. indemnity section 124, article 14)..."
-              className="flex-1 bg-transparent border-0 outline-none ring-0 placeholder-slate-400 text-base md:text-sm py-1.5 resize-none overflow-y-auto leading-relaxed max-h-24 font-sans text-slate-800 dark:text-slate-100"
-            />
-            <button
-              type="submit"
-              disabled={isStreaming || !input.trim()}
-              className="p-2.5 bg-[#0f2942] dark:bg-[#dfc380] hover:bg-[#1a365d] dark:hover:bg-[#d0b370] disabled:bg-slate-200 dark:disabled:bg-[#252525] disabled:text-slate-400 text-white rounded-lg transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0 ml-2 cursor-pointer shadow-xs"
-              title="Submit Query"
-            >
-              <Send size={14} />
-            </button>
-          </form>
-          
-          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between mt-3 text-[10px] text-slate-400 dark:text-slate-500 gap-2 font-mono">
-            <div className="flex items-center gap-1.5 leading-normal text-center sm:text-left">
-              <Info size={10} className="text-[#f57c00] shrink-0 font-bold" />
-              <span>Vidhaan AI can make mistakes and may generate inaccurate case laws. This is for research purposes only and does not constitute official legal advice. Verify important information.</span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0 text-center sm:text-right">
-              <span className="text-[#f57c00] font-bold shrink-0">Engine:</span>
-              <span>
-                {augmentedMode 
-                  ? "Augmented RAG (Grounded)" 
-                  : "Direct LLM (Parametric)"}
-              </span>
-            </div>
-          </div>
-        </div>
+        {/* central workspace footer with global disclaimer (shadcn/ui ChatFooter) */}
+        <ChatFooter
+          input={input}
+          setInput={setInput}
+          onSubmit={handleSendMessage}
+          kbs={kbs}
+          selectedKbId={selectedKbId}
+          setSelectedKbId={setSelectedKbId}
+          augmentedMode={augmentedMode}
+          setAugmentedMode={setAugmentedMode}
+          isStreaming={isStreaming}
+          statusMessage={statusMessage}
+        />
       </div>
       )}
 
       {/* ================================================================= */}
       {/* 3. RIGHT DRAWER: STATUTORY CITATION EXPLORER                       */}
       {/* ================================================================= */}
-      {/* Mobile Right Drawer Backdrop Overlay */}
-      {sourcesPanelOpen && selectedSource && (
-        <div 
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-25 md:hidden animate-fade-in"
-          onClick={() => {
+      {/* Right drawer: Statutory Citation Explorer (shadcn/ui Sheet) */}
+      <SourceDrawer
+        open={sourcesPanelOpen && !!selectedSource}
+        onOpenChange={(open) => {
+          if (!open) {
             setSourcesPanelOpen(false);
             setSelectedSource(null);
-          }}
-        />
-      )}
+          }
+        }}
+        source={selectedSource}
+      />
 
-      {sourcesPanelOpen && selectedSource && (
-        <div className="fixed md:static inset-y-0 right-0 w-[85vw] sm:w-96 border-l border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] flex flex-col h-full shrink-0 z-30 md:z-20 shadow-2xl md:shadow-none animate-slide-in">
-          
-          {/* Header explorer tab */}
-          <div className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-4 flex items-center justify-between bg-slate-50 dark:bg-[#0d0d0d] shrink-0">
-            <div className="flex items-center gap-2">
-              <BookOpen className="text-[#f57c00]" size={16} />
-              <span className="font-semibold font-bold text-xs tracking-tight text-[#0f2942] dark:text-[#dfc380] uppercase">
-                Statute Details
-              </span>
-            </div>
-            <button
-              onClick={() => {
-                setSourcesPanelOpen(false);
-                setSelectedSource(null);
-              }}
-              className="px-2.5 py-1 text-[11px] font-bold border border-slate-300 dark:border-[#2c2c2c] hover:border-slate-800 dark:hover:border-slate-400 rounded-lg transition-colors cursor-pointer text-slate-600 dark:text-slate-400"
-            >
-              Close
-            </button>
-          </div>
 
-          {/* Details exploration log */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 select-text">
-            
-            {/* Parent statute and section header badge */}
-            <div>
-              <span className="text-[9px] font-bold text-[#f57c00] tracking-widest uppercase font-mono block mb-1">
-                Parent legislative citation
-              </span>
-              <h2 className="text-sm font-bold font-semibold text-[#0f2942] dark:text-slate-200 leading-snug">
-                {selectedSource.act_title}
-              </h2>
-              {selectedSource.section_title && (
-                <div className="mt-2 bg-amber-500/10 inline-block px-2.5 py-1 border border-[#f57c00]/20 rounded-lg font-bold text-xs text-[#c05621] dark:text-[#dfc380] font-mono">
-                  {selectedSource.section_title}
-                </div>
-              )}
-            </div>
-
-            {/* exact source filename displayed cleanly as a card (Hyperlinked to hosted PDF) */}
-            {(() => {
-              const file = selectedSource.pdf_name || selectedSource.metadata?.source_file;
-              if (!file) return null;
-              
-              let linkPath = "";
-              if (selectedSource.pdf_relative_path) {
-                linkPath = selectedSource.pdf_relative_path;
-              } else {
-                const filename = file.split('/').pop() || "";
-                if (file.toLowerCase().includes('constitution')) {
-                  linkPath = `constitution/${filename}`;
-                } else if (file.toLowerCase().includes('legal_affairs') || file.toLowerCase().includes('mediation') || file.toLowerCase().includes('advocates') || file.toLowerCase().includes('notaries')) {
-                  linkPath = `department_of_legal_affairs/${filename}`;
-                } else if (file.toLowerCase().includes('justice') || file.toLowerCase().includes('courts') || file.toLowerCase().includes('judges') || file.toLowerCase().includes('contempt')) {
-                  linkPath = `department_of_justice/${filename}`;
-                } else {
-                  linkPath = `legislative_department/${filename}`;
-                }
-              }
-              const linkUrl = `/data/${encodeURIComponent(linkPath).replace(/%2F/g, '/')}`;
-
-              return (
-                <a 
-                  href={linkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block bg-[#fdfbf7] dark:bg-[#121212] p-3.5 rounded-lg border border-slate-200 dark:border-[#2c2c2c] hover:border-[#f57c00] dark:hover:border-[#dfc380] hover:shadow-xs transition-all group cursor-pointer"
-                >
-                  <span className="text-[9px] font-bold text-slate-400 group-hover:text-[#f57c00] transition-colors uppercase tracking-widest font-mono block mb-1">
-                    Primary statutory PDF document (Click to open)
-                  </span>
-                  <span className="text-xs break-all font-mono text-[#0f2942] dark:text-slate-300 font-bold flex items-center gap-1.5 group-hover:underline">
-                    <FileText size={13} className="text-[#f57c00]" />
-                    {selectedSource.pdf_name || file.split('/').pop()}
-                  </span>
-                </a>
-              );
-            })()}
-
-            {/* semantic vector match details */}
-            <div>
-              <span className="text-[9px] font-bold text-[#f57c00] tracking-widest uppercase font-mono block mb-2">
-                RAG Matches / semantic children chunks
-              </span>
-              <div className="space-y-3">
-                {selectedSource.snippets.map((snip, sIdx) => (
-                  <div
-                    key={sIdx}
-                    className="p-3.5 border-l-[3px] border-[#f57c00] text-xs leading-relaxed text-slate-600 dark:text-slate-400 bg-[#fdfbf7] dark:bg-[#121212] rounded-r-lg border border-slate-200/80 dark:border-[#2c2c2c] shadow-2xs font-sans font-medium"
-                  >
-                    &quot;... {snip} ...&quot;
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Welcome Disclaimer Modal Pop-up */}
-      {showWelcomeModal && user && (
-        <div className="fixed inset-0 bg-[#0f2942]/70 backdrop-blur-md flex items-center justify-center p-4 z-55 select-text">
-          <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-slide-in">
-            <div className="bg-[#0f2942] text-white p-6 border-b-4 border-[#f57c00] flex items-center gap-3">
-              <div className="bg-white/10 p-2 rounded-lg text-amber-500 shrink-0">
-                <Scale size={24} className="stroke-[2]" />
-              </div>
-              <div>
-                <h3 className="font-bold text-lg font-semibold">
-                  Welcome to Vidhaan AI
-                </h3>
-                <p className="text-[9px] text-slate-350 font-mono tracking-wider uppercase mt-0.5">
-                  SOVEREIGN LEGAL INTELLIGENCE BENCH
-                </p>
-              </div>
-            </div>
-            
-            <div className="p-6 space-y-4 text-slate-800 dark:text-slate-200">
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 font-sans">
-                Vidhaan AI is an advanced research and statutory mapping platform for Indian legal texts. Before you begin using the workspace, you must acknowledge and accept our platform disclosures.
-              </p>
-
-              <div className="p-4 bg-amber-500/5 dark:bg-[#121212] border border-[#f57c00]/25 dark:border-[#2c2c2c] rounded-xl space-y-2.5">
-                <div className="flex items-start gap-2.5 text-[11px] leading-relaxed">
-                  <span className="text-[#f57c00] font-bold mt-0.5">•</span>
-                  <span><strong>No Legal Advice:</strong> Vidhaan AI provides statutory retrieval and query summarization. It does not act as a legal advocate or practitioner. No attorney-client relationship is created.</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-[11px] leading-relaxed">
-                  <span className="text-[#f57c00] font-bold mt-0.5">•</span>
-                  <span><strong>AI Verification Required:</strong> AI systems can make mistakes, hallucinate details, or query outdated provisions. Always cross-reference generated citations with official Gazettes of India.</span>
-                </div>
-              </div>
-
-              <label className="flex items-start gap-3 p-3 bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a2533] transition-colors">
-                <input
-                  type="checkbox"
-                  checked={welcomeCheckbox}
-                  onChange={(e) => setWelcomeCheckbox(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 dark:border-[#2c2c2c] text-[#f57c00] focus:ring-[#f57c00] cursor-pointer"
-                />
-                <span className="text-[11px] leading-normal text-slate-650 dark:text-slate-400 font-semibold select-none">
-                  I understand that Vidhaan AI is an AI assistant, not a substitute for a licensed advocate.
-                </span>
-              </label>
-
-              <button
-                onClick={() => {
-                  if (welcomeCheckbox) {
-                    localStorage.setItem(`vidhaan_accepted_disclaimer_${user.id}`, 'true');
-                    setShowWelcomeModal(false);
-                  }
-                }}
-                disabled={!welcomeCheckbox}
-                className="w-full py-3 bg-[#0f2942] hover:bg-[#1a365d] dark:bg-amber-500 dark:hover:bg-amber-600 dark:text-[#121212] disabled:bg-slate-200 dark:disabled:bg-[#252525] disabled:text-slate-400 text-white font-bold rounded-xl text-sm shadow-sm transition-all cursor-pointer mt-2"
-              >
-                Accept & Start Chatting
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Welcome Disclaimer Modal Pop-up (shadcn/ui Dialog) */}
+      <WelcomeModal
+        open={showWelcomeModal}
+        onOpenChange={setShowWelcomeModal}
+        user={user}
+        welcomeCheckbox={welcomeCheckbox}
+        onCheckboxChange={setWelcomeCheckbox}
+        onAccept={() => {
+          if (welcomeCheckbox && user) {
+            localStorage.setItem(`vidhaan_accepted_disclaimer_${user.id}`, 'true');
+            setShowWelcomeModal(false);
+          }
+        }}
+      />
     </div>
   );
 }
