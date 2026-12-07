@@ -6,7 +6,7 @@ import datetime
 import jwt
 from fastapi import FastAPI, Depends, HTTPException, Body, UploadFile, File, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.responses import StreamingResponse, FileResponse, RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -47,7 +47,8 @@ app.add_middleware(
 )
 
 # =====================================================================
-# RATE LIMITING (simple in-memory, per-IP + per-user)
+# =====================================================================
+# RATE LIMITING (per-IP for auth, per-user for chat)
 # =====================================================================
 import time
 from collections import defaultdict
@@ -56,22 +57,23 @@ from starlette.responses import JSONResponse
 _RATE_LIMITS = {
     "auth_signin": (5, 60),      # 5 requests per 60s per IP
     "auth_signup": (3, 60),      # 3 requests per 60s per IP
-    "chat": (20, 60),            # 20 requests per 60s per IP
 }
 _rate_store: dict = defaultdict(list)
+_user_rate_store: dict = defaultdict(list)
 
 def _rate_key(scope: str, identifier: str) -> str:
     return f"{scope}:{identifier}"
 
-def _check_rate_limit(scope: str, identifier: str) -> bool:
-    max_req, window = _RATE_LIMITS.get(scope, (60, 60))
+def _prune(store, key, now, window):
+    store[key] = [t for t in store[key] if now - t < window]
+
+def _check_rate_limit(scope: str, identifier: str, max_req: int, window: int, store: dict) -> bool:
     now = time.time()
     key = _rate_key(scope, identifier)
-    # Prune old entries
-    _rate_store[key] = [t for t in _rate_store[key] if now - t < window]
-    if len(_rate_store[key]) >= max_req:
+    _prune(store, key, now, window)
+    if len(store[key]) >= max_req:
         return False
-    _rate_store[key].append(now)
+    store[key].append(now)
     return True
 
 def _get_client_ip(request) -> str:
@@ -80,21 +82,48 @@ def _get_client_ip(request) -> str:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
+def _get_user_from_request(request, db):
+    """Best-effort: extract authenticated user from Authorization header."""
+    auth = request.headers.get("authorization", "")
+    if not auth.startswith("Bearer "):
+        return None
+    token = auth[7:]
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user_id = payload.get("sub")
+        if not user_id:
+            return None
+        return db.query(User).filter(User.id == pyuuid.UUID(user_id)).first()
+    except Exception:
+        return None
+
 @app.middleware("http")
 async def rate_limit_and_security_headers(request, call_next):
-    # Rate limiting
     client_ip = _get_client_ip(request)
     path = request.url.path
 
+    # --- Auth endpoints: IP-based rate limiting ---
     if path == "/api/auth/signin" and request.method == "POST":
-        if not _check_rate_limit("auth_signin", client_ip):
+        if not _check_rate_limit("auth_signin", client_ip, *_RATE_LIMITS["auth_signin"], _rate_store):
             return JSONResponse(status_code=429, content={"detail": "Too many sign-in attempts. Try again later."})
     elif path == "/api/auth/signup" and request.method == "POST":
-        if not _check_rate_limit("auth_signup", client_ip):
+        if not _check_rate_limit("auth_signup", client_ip, *_RATE_LIMITS["auth_signup"], _rate_store):
             return JSONResponse(status_code=429, content={"detail": "Too many sign-up attempts. Try again later."})
-    elif path == "/api/chat" and request.method == "POST":
-        if not _check_rate_limit("chat", client_ip):
-            return JSONResponse(status_code=429, content={"detail": "Too many chat requests. Try again later."})
+
+    # --- Chat endpoint: per-user rate limiting (fall back to IP) ---
+    if path == "/api/chat" and request.method == "POST":
+        from app.db import SessionLocal
+        db = SessionLocal()
+        try:
+            user = _get_user_from_request(request, db)
+            if user:
+                if not _check_rate_limit(f"chat:user:{user.id}", str(user.id), user.rate_limit_rpm, 60, _user_rate_store):
+                    return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({user.rate_limit_rpm}/min). Try again later."})
+            else:
+                if not _check_rate_limit("chat:ip", client_ip, 5, 60, _rate_store):
+                    return JSONResponse(status_code=429, content={"detail": "Too many chat requests. Try again later."})
+        finally:
+            db.close()
 
     response = await call_next(request)
 
@@ -111,6 +140,7 @@ async def rate_limit_and_security_headers(request, call_next):
         "frame-ancestors 'none';"
     )
     return response
+
 
 import hashlib
 import secrets
@@ -168,6 +198,12 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         raise HTTPException(status_code=401, detail="User not found")
     return user
 
+
+def get_current_admin_user(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role != "admin" and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
+
 @app.on_event("startup")
 def startup_event():
     init_db()
@@ -181,7 +217,7 @@ def startup_event():
         if not admin_user:
             print("Seeding default admin account...")
             hashed = hash_password("AdminVidhaan2026!")
-            admin_user = User(email=admin_email, password_hash=hashed, is_admin=True)
+            admin_user = User(email=admin_email, password_hash=hashed, is_admin=True, role="admin")
             db.add(admin_user)
             db.commit()
             db.refresh(admin_user)
@@ -308,7 +344,204 @@ def sign_in(payload: AuthRequest, db: Session = Depends(get_db)):
         "token_type": "bearer"
     }
 
-@app.get("/api/threads")
+@app.get("/api/auth/me")
+def get_current_user_info(current_user: User = Depends(get_current_user)):
+    return {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "is_admin": current_user.is_admin,
+        "role": current_user.role,
+        "email_verified": current_user.email_verified,
+        "oauth": bool(current_user.google_id),
+        "created_at": current_user.created_at.isoformat(),
+    }
+
+# =====================================================================
+# GOOGLE OAUTH 2.0 (login/signup)
+# =====================================================================
+import urllib.parse
+import json as _json
+import requests as _requests
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
+
+# In-memory OAuth state store: {state: expires_at}
+_oauth_states: dict = {}
+
+def _google_redirect_uri() -> str:
+    if settings.GOOGLE_REDIRECT_URI:
+        return settings.GOOGLE_REDIRECT_URI
+    # Sensible default for the deployed backend
+    return "https://vidhaan-ai.onrender.com/api/auth/google/callback"
+
+@app.get("/api/auth/google/login")
+def google_login(redirect_to: Optional[str] = None):
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=500, detail="Google OAuth not configured")
+    import secrets as _secrets
+    state = _secrets.token_urlsafe(32)
+    _oauth_states[state] = {"exp": time.time() + 600, "redirect_to": redirect_to or ""}
+    # Prune expired states
+    for k in [k for k, v in _oauth_states.items() if v["exp"] < time.time()]:
+        _oauth_states.pop(k, None)
+
+    params = {
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "redirect_uri": _google_redirect_uri(),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "access_type": "offline",
+        "prompt": "consent",
+    }
+    return RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{urllib.parse.urlencode(params)}")
+
+@app.get("/api/auth/google/callback")
+def google_callback(code: Optional[str] = None, state: Optional[str] = None, error: Optional[str] = None, db: Session = Depends(get_db)):
+    if error:
+        raise HTTPException(status_code=400, detail=f"Google OAuth error: {error}")
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Missing code or state")
+
+    state_data = _oauth_states.pop(state, None)
+    if not state_data or state_data["exp"] < time.time():
+        raise HTTPException(status_code=400, detail="Invalid or expired OAuth state")
+
+    # Exchange authorization code for tokens
+    try:
+        token_resp = _requests.post(GOOGLE_TOKEN_URL, data={
+            "code": code,
+            "client_id": settings.GOOGLE_CLIENT_ID,
+            "client_secret": settings.GOOGLE_CLIENT_SECRET,
+            "redirect_uri": _google_redirect_uri(),
+            "grant_type": "authorization_code",
+        }, timeout=20)
+        token_data = token_resp.json()
+        access_token = token_data.get("access_token")
+        if not access_token:
+            raise RuntimeError(token_data.get("error_description") or token_data.get("error") or "No access token")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Google token exchange failed: {e}")
+
+    # Fetch user profile
+    try:
+        info_resp = _requests.get(GOOGLE_USERINFO_URL, headers={"Authorization": f"Bearer {access_token}"}, timeout=20)
+        info = info_resp.json()
+        google_id = str(info.get("id") or "")
+        email = (info.get("email") or "").strip().lower()
+        verified = bool(info.get("verified_email"))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Google userinfo fetch failed: {e}")
+
+    if not google_id or not email:
+        raise HTTPException(status_code=400, detail="Google account did not return an email")
+
+    # Find or create user
+    user = db.query(User).filter(User.google_id == google_id).first()
+    if not user:
+        user = db.query(User).filter(User.email == email).first()
+        if user:
+            # Link existing email account to Google
+            user.google_id = google_id
+            user.email_verified = verified or user.email_verified
+            db.commit()
+        else:
+            user = User(
+                email=email,
+                google_id=google_id,
+                email_verified=verified,
+                password_hash=None,
+                role="user",
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+
+    token = create_access_token(str(user.id))
+    redirect_to = state_data.get("redirect_to") or FRONTEND_URL
+    sep = "&" if "?" in redirect_to else "?"
+    return RedirectResponse(
+        url=f"{redirect_to}{sep}token={token}"
+    )
+
+# =====================================================================
+# ADMIN DASHBOARD (RBAC + per-user rate limits)
+# =====================================================================
+class AdminUserUpdate(BaseModel):
+    role: Optional[str] = None
+    rate_limit_rpm: Optional[int] = None
+    rate_limit_rph: Optional[int] = None
+
+@app.get("/api/admin/users")
+def admin_list_users(db: Session = Depends(get_db), admin: User = Depends(get_current_admin_user)):
+    users = db.query(User).order_by(User.created_at.desc()).all()
+    return [
+        {
+            "id": str(u.id),
+            "email": u.email,
+            "role": u.role,
+            "is_admin": u.is_admin,
+            "email_verified": u.email_verified,
+            "oauth": bool(u.google_id),
+            "rate_limit_rpm": u.rate_limit_rpm,
+            "rate_limit_rph": u.rate_limit_rph,
+            "created_at": u.created_at.isoformat(),
+        }
+        for u in users
+    ]
+
+@app.patch("/api/admin/users/{user_id}")
+def admin_update_user(user_id: str, payload: AdminUserUpdate, db: Session = Depends(get_db), admin: User = Depends(get_current_admin_user)):
+    try:
+        user_uuid = pyuuid.UUID(user_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid user_id format")
+
+    user = db.query(User).filter(User.id == user_uuid).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if payload.role is not None:
+        if payload.role not in ("user", "admin"):
+            raise HTTPException(status_code=400, detail="role must be 'user' or 'admin'")
+        user.role = payload.role
+        user.is_admin = (payload.role == "admin")
+    if payload.rate_limit_rpm is not None:
+        if payload.rate_limit_rpm < 0:
+            raise HTTPException(status_code=400, detail="rate_limit_rpm must be >= 0")
+        user.rate_limit_rpm = payload.rate_limit_rpm
+    if payload.rate_limit_rph is not None:
+        if payload.rate_limit_rph < 0:
+            raise HTTPException(status_code=400, detail="rate_limit_rph must be >= 0")
+        user.rate_limit_rph = payload.rate_limit_rph
+
+    db.commit()
+    db.refresh(user)
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "is_admin": user.is_admin,
+        "rate_limit_rpm": user.rate_limit_rpm,
+        "rate_limit_rph": user.rate_limit_rph,
+    }
+
+@app.get("/api/admin/stats")
+def admin_stats(db: Session = Depends(get_db), admin: User = Depends(get_current_admin_user)):
+    from app.db import NotebookCitation
+    total_users = db.query(User).count()
+    total_threads = db.query(ChatThread).count()
+    total_vaults = db.query(CustomKnowledgeBase).count()
+    admins = db.query(User).filter(User.role == "admin").count()
+    return {
+        "total_users": total_users,
+        "admin_users": admins,
+        "total_threads": total_threads,
+        "total_vaults": total_vaults,
+    }
+
 def list_threads(user_id: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     # Ignore user_id query param and use current_user.id for security
     threads = db.query(ChatThread).filter(ChatThread.user_id == current_user.id).order_by(ChatThread.is_pinned.desc(), ChatThread.created_at.desc()).all()

@@ -34,11 +34,16 @@ class ChildDocument(Base):
 
 class User(Base):
     __tablename__ = 'users'
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
+    role = Column(String, default="user", nullable=False)  # "user" | "admin"
+    google_id = Column(String, nullable=True, unique=True, index=True)
+    email_verified = Column(Boolean, default=False, nullable=False)
+    rate_limit_rpm = Column(Integer, default=20, nullable=False)   # requests per minute
+    rate_limit_rph = Column(Integer, default=200, nullable=False)  # requests per hour
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     
     threads = relationship("ChatThread", back_populates="user", cascade="all, delete-orphan")
@@ -137,6 +142,19 @@ def init_db():
             print("Database check: 'is_admin' column verified/added successfully.")
         except Exception as e:
             print(f"Warning: Could not alter users table to verify/add 'is_admin': {e}")
+        # New 0.3.2 columns
+        for col_sql in [
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR DEFAULT 'user';",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id VARCHAR UNIQUE;",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE;",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS rate_limit_rpm INTEGER DEFAULT 20;",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS rate_limit_rph INTEGER DEFAULT 200;",
+        ]:
+            try:
+                conn.execute(text(col_sql))
+            except Exception as e:
+                print(f"Warning: migration skipped: {col_sql} -> {e}")
+        print("Database check: user role/oauth/rate-limit columns verified/added.")
 
 def get_db():
     db = SessionLocal()

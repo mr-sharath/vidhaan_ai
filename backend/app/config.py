@@ -14,6 +14,16 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 
+    # Auth / JWT
+    JWT_SECRET: str = "vidhaan_ai_sovereign_secret_key_2026"
+    JWT_ALGORITHM: str = "HS256"
+    ENVIRONMENT: str = "development"  # development | production
+
+    # Google OAuth
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = ""  # e.g. https://vidhaan-ai.onrender.com/api/auth/google/callback
+
     class Config:
         env_file = ".env"
         extra = "ignore"
