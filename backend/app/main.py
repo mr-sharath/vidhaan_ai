@@ -20,10 +20,19 @@ from app.kb_helpers import process_kb_document
 from app.embeddings import get_query_embedding
 
 # Initialize FastAPI
+# Disable auto-generated API docs in production to avoid exposing the full API surface
+import os as _os
+_docs_url = None if _os.getenv("ENVIRONMENT", "development") == "production" else "/docs"
+_redoc_url = None if _os.getenv("ENVIRONMENT", "development") == "production" else "/redoc"
+_openapi_url = None if _os.getenv("ENVIRONMENT", "development") == "production" else "/openapi.json"
+
 app = FastAPI(
     title="Vidhaan AI Backend",
     description="Asynchronous legal-tech RAG backend supporting SSE real-time streaming.",
-    version="0.1.0"
+    version="0.1.0",
+    docs_url=_docs_url,
+    redoc_url=_redoc_url,
+    openapi_url=_openapi_url,
 )
 
 # Configure CORS
@@ -36,6 +45,72 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# =====================================================================
+# RATE LIMITING (simple in-memory, per-IP + per-user)
+# =====================================================================
+import time
+from collections import defaultdict
+from starlette.responses import JSONResponse
+
+_RATE_LIMITS = {
+    "auth_signin": (5, 60),      # 5 requests per 60s per IP
+    "auth_signup": (3, 60),      # 3 requests per 60s per IP
+    "chat": (20, 60),            # 20 requests per 60s per IP
+}
+_rate_store: dict = defaultdict(list)
+
+def _rate_key(scope: str, identifier: str) -> str:
+    return f"{scope}:{identifier}"
+
+def _check_rate_limit(scope: str, identifier: str) -> bool:
+    max_req, window = _RATE_LIMITS.get(scope, (60, 60))
+    now = time.time()
+    key = _rate_key(scope, identifier)
+    # Prune old entries
+    _rate_store[key] = [t for t in _rate_store[key] if now - t < window]
+    if len(_rate_store[key]) >= max_req:
+        return False
+    _rate_store[key].append(now)
+    return True
+
+def _get_client_ip(request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+@app.middleware("http")
+async def rate_limit_and_security_headers(request, call_next):
+    # Rate limiting
+    client_ip = _get_client_ip(request)
+    path = request.url.path
+
+    if path == "/api/auth/signin" and request.method == "POST":
+        if not _check_rate_limit("auth_signin", client_ip):
+            return JSONResponse(status_code=429, content={"detail": "Too many sign-in attempts. Try again later."})
+    elif path == "/api/auth/signup" and request.method == "POST":
+        if not _check_rate_limit("auth_signup", client_ip):
+            return JSONResponse(status_code=429, content={"detail": "Too many sign-up attempts. Try again later."})
+    elif path == "/api/chat" and request.method == "POST":
+        if not _check_rate_limit("chat", client_ip):
+            return JSONResponse(status_code=429, content={"detail": "Too many chat requests. Try again later."})
+
+    response = await call_next(request)
+
+    # Security headers
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https://vidhaan-ai.onrender.com https://*.vercel.app wss:; "
+        "frame-ancestors 'none';"
+    )
+    return response
 
 import hashlib
 import secrets
@@ -172,10 +247,16 @@ def sign_up(payload: AuthRequest, db: Session = Depends(get_db)):
     password = payload.password.strip()
     if not email or not password:
         raise HTTPException(status_code=400, detail="Email and password are required")
-    
-    if len(password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
-        
+
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    if not any(c.isupper() for c in password):
+        raise HTTPException(status_code=400, detail="Password must contain at least one uppercase letter")
+    if not any(c.islower() for c in password):
+        raise HTTPException(status_code=400, detail="Password must contain at least one lowercase letter")
+    if not any(c.isdigit() for c in password):
+        raise HTTPException(status_code=400, detail="Password must contain at least one digit")
+
     # Check if user already exists
     existing_user = db.query(User).filter(User.email == email).first()
     if existing_user:
@@ -485,7 +566,7 @@ Output ONLY the final search query text. Do not write any explanations, preamble
 
     return user_query
 
-async def chat_stream_generator(request: ChatRequest, db: Session):
+async def chat_stream_generator(request: ChatRequest, db: Session, current_user: User = None):
     """
     Asynchronous SSE stream generator that yields:
     - Status Updates
@@ -510,7 +591,7 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
             if request.selected_kb_id and request.selected_kb_id != "none":
                 try:
                     kb_uuid = pyuuid.UUID(request.selected_kb_id)
-                    kb = db.query(CustomKnowledgeBase).filter(CustomKnowledgeBase.id == kb_uuid).first()
+                    kb = db.query(CustomKnowledgeBase).filter(CustomKnowledgeBase.id == kb_uuid, CustomKnowledgeBase.user_id == current_user.id).first()
                     if kb:
                         custom_kb_name = kb.name
                         yield f"event: status\ndata: {json.dumps(f'Searching custom vault context ({kb.name})...')}\n\n"
@@ -561,10 +642,7 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
                     def get_relative_pdf_path(source_file: str) -> str:
                         if not source_file:
                             return ""
-                        norm = source_file.replace("\\", "/")
-                        parts = norm.split("/data/")
-                        if len(parts) > 1:
-                            return parts[-1]
+                        # Always return basename only — never leak server local paths
                         return os.path.basename(source_file)
 
                     sources_payload = [
@@ -818,7 +896,7 @@ async def chat_stream_generator(request: ChatRequest, db: Session):
         if request.thread_id and response_content.strip():
             try:
                 thread_uuid = pyuuid.UUID(request.thread_id)
-                thread_exists = db.query(ChatThread).filter(ChatThread.id == thread_uuid).first()
+                thread_exists = db.query(ChatThread).filter(ChatThread.id == thread_uuid, ChatThread.user_id == current_user.id).first()
                 if thread_exists:
                     assistant_msg = ChatMessage(
                         thread_id=thread_uuid,
@@ -867,7 +945,7 @@ async def chat_endpoint(request: ChatRequest, db: Session = Depends(get_db), cur
             db.rollback()
 
     return StreamingResponse(
-        chat_stream_generator(request, db),
+        chat_stream_generator(request, db, current_user),
         media_type="text/event-stream"
     )
 

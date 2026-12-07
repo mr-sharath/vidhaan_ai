@@ -1334,6 +1334,15 @@ export default function VidhaanAIWorkspace() {
     setSourcesPanelOpen(true);
   };
 
+  const htmlEscape = (text: string): string => {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  };
+
   const renderFormattedMarkdown = (text: string) => {
     const cleanText = stripKbMetadata(text);
     if (!cleanText) return '';
@@ -1343,7 +1352,8 @@ export default function VidhaanAIWorkspace() {
     let i = 0;
 
     const lineToHtml = (line: string): string => {
-      let clean = line;
+      // Escape HTML FIRST to neutralize any injected markup, then apply markdown
+      let clean = htmlEscape(line);
       clean = clean.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-[#0f2942] dark:text-slate-100 font-bold font-sans">$1</strong>');
       clean = clean.replace(/\*([^*]+)\*/g, '<em class="text-slate-600 dark:text-slate-300 italic font-sans">$1</em>');
       if (clean.trim().startsWith('- ') || clean.trim().startsWith('* ')) {
@@ -1375,12 +1385,12 @@ export default function VidhaanAIWorkspace() {
         const body = hasSep ? tableRows.slice(2) : tableRows.slice(1);
         let tableHtml = '<div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse">';
         tableHtml += '<thead><tr>';
-        for (const h of header) tableHtml += `<th class="border border-slate-200 dark:border-[#2c2c2c] bg-slate-50 dark:bg-[#121212] px-2 py-1.5 text-left font-bold text-[#0f2942] dark:text-[#dfc380] whitespace-nowrap">${h}</th>`;
+        for (const h of header) tableHtml += `<th class="border border-slate-200 dark:border-[#2c2c2c] bg-slate-50 dark:bg-[#121212] px-2 py-1.5 text-left font-bold text-[#0f2942] dark:text-[#dfc380] whitespace-nowrap">${htmlEscape(h)}</th>`;
         tableHtml += '</tr></thead><tbody>';
         for (const row of body) {
           const cells = splitRow(row);
           tableHtml += '<tr>';
-          for (const c of cells) tableHtml += `<td class="border border-slate-200 dark:border-[#2c2c2c] px-2 py-1.5 text-slate-700 dark:text-slate-200">${c}</td>`;
+          for (const c of cells) tableHtml += `<td class="border border-slate-200 dark:border-[#2c2c2c] px-2 py-1.5 text-slate-700 dark:text-slate-200">${htmlEscape(c)}</td>`;
           tableHtml += '</tr>';
         }
         tableHtml += '</tbody></table></div>';

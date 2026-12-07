@@ -28,6 +28,12 @@ export default function RootLayout({
       lang="en"
       className={cn("h-full", "antialiased", lora.variable, "font-sans", geist.variable)}
     >
+      <head>
+        <meta
+          httpEquiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://vidhaan-ai.onrender.com https://*.vercel.app wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+        />
+      </head>
       <body className="min-h-full bg-[#fdfbf7] dark:bg-[#121212] text-[#1e293b] dark:text-slate-100 antialiased">
         <TooltipProvider>{children}</TooltipProvider>
       </body>
