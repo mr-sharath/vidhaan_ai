@@ -8,6 +8,7 @@ import { WelcomeModal } from '@/components/WelcomeModal';
 import { SourceDrawer } from '@/components/SourceDrawer';
 import { ChatFooter } from '@/components/ChatFooter';
 import { NotebookDrawer } from '@/components/NotebookDrawer';
+import { AdminDashboard } from '@/components/AdminDashboard';
 import {
   Scale,
   Database,
@@ -42,7 +43,8 @@ import {
   FolderOpen,
   Eye,
   EyeOff,
-  ShieldCheck
+  ShieldCheck,
+  Shield
 } from 'lucide-react';
 
 interface Source {
@@ -85,6 +87,8 @@ interface UserSession {
   email: string;
   created_at: string;
   access_token?: string;
+  is_admin?: boolean;
+  role?: string;
 }
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -110,7 +114,7 @@ export default function VidhaanAIWorkspace() {
   const [authError, setAuthError] = useState<string>('');
 
   // --- Profile & Welcome Modal States ---
-  const [workspaceView, setWorkspaceView] = useState<'chat' | 'profile' | 'vault' | 'notebook'>('chat');
+  const [workspaceView, setWorkspaceView] = useState<'chat' | 'profile' | 'vault' | 'notebook' | 'admin'>('chat');
   const [showWelcomeModal, setShowWelcomeModal] = useState<boolean>(false);
   const [welcomeCheckbox, setWelcomeCheckbox] = useState<boolean>(false);
   const [profileActionLoading, setProfileActionLoading] = useState<boolean>(false);
@@ -693,6 +697,28 @@ export default function VidhaanAIWorkspace() {
       } catch (err) {
         console.error('Failed to parse cached user data', err);
       }
+    }
+
+    // Handle Google OAuth callback token (?token=...)
+    const params = new URLSearchParams(window.location.search);
+    const tokenFromUrl = params.get('token');
+    if (tokenFromUrl) {
+      (async () => {
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+            headers: { Authorization: `Bearer ${tokenFromUrl}` }
+          });
+          if (res.ok) {
+            const userData = await res.json();
+            const userWithToken = { ...userData, access_token: tokenFromUrl, token_type: 'bearer' };
+            localStorage.setItem('vidhaan_user', JSON.stringify(userWithToken));
+            setUser(userWithToken);
+            window.history.replaceState(null, '', window.location.pathname);
+          }
+        } catch (err) {
+          console.error('Failed to resolve Google OAuth token', err);
+        }
+      })();
     }
 
     const cachedTheme = localStorage.getItem('vidhaan_theme');
@@ -2218,7 +2244,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                {/* Version 0.3 Card */}
+                {/* Version 0.3.2 Card (Active) */}
                 <div className="bg-white dark:bg-[#1a1a1a] border-2 border-[#f57c00]/60 dark:border-[#dfc380]/60 rounded-2xl p-6 shadow-md relative overflow-hidden flex flex-col justify-between transition-colors">
                   <div className="absolute top-0 right-0 bg-[#f57c00] dark:bg-[#dfc380] text-white dark:text-slate-950 text-[8px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-bl-lg font-mono">
                     ACTIVE RELEASE
@@ -2226,7 +2252,7 @@ export default function VidhaanAIWorkspace() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#f57c00]/10 dark:bg-[#dfc380]/10 text-[#f57c00] dark:text-[#dfc380] rounded-full uppercase">
-                        v0.3 Release
+                        v0.3.2 Release
                       </span>
                       <span className="text-xs text-[#f57c00] dark:text-[#dfc380] font-bold font-mono">ACTIVE</span>
                     </div>
@@ -3056,7 +3082,7 @@ export default function VidhaanAIWorkspace() {
                 Vidhaan AI
               </span>
               <div className="text-[8px] text-slate-500 dark:text-slate-400 font-sans -mt-0.5 uppercase tracking-wider font-bold">
-                version 0.3
+                version 0.3.2
               </div>
             </div>
           </div>
@@ -3166,7 +3192,28 @@ export default function VidhaanAIWorkspace() {
                 </span>
               </div>
             </div>
-            <button 
+
+            {/* Admin Dashboard entry (admins only) */}
+            {(user?.role === 'admin' || user?.is_admin) && (
+              <div
+                onClick={() => setWorkspaceView('admin')}
+                className={`flex items-center gap-2.5 min-w-0 cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a1a1a] p-1.5 rounded-xl transition-all mr-1 flex-1 select-none ${
+                  workspaceView === 'admin' ? 'bg-[#0f2942]/10 dark:bg-[#dfc380]/10' : ''
+                }`}
+                title="Admin Workbench"
+              >
+                <Shield size={13} className="stroke-[2.5] shrink-0" />
+                <div className="flex flex-col text-left min-w-0">
+                  <span className="text-[8px] text-slate-400 dark:text-slate-500 font-mono uppercase font-bold tracking-wider leading-none">
+                    admin
+                  </span>
+                  <span className="text-xs font-bold text-[#f57c00] dark:text-[#dfc380] truncate font-mono mt-0.5 max-w-[90px]">
+                    Workbench
+                  </span>
+                </div>
+              </div>
+            )}
+            <button
               onClick={handleSignOut}
               className="flex items-center gap-1 px-2.5 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/20 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors cursor-pointer shrink-0 ml-1.5 text-xs font-bold font-sans"
               title="Logout Session"
@@ -3197,6 +3244,12 @@ export default function VidhaanAIWorkspace() {
         renderVaultView()
       ) : workspaceView === 'notebook' ? (
         renderNotebookView()
+      ) : workspaceView === 'admin' ? (
+        <AdminDashboard
+          user={user}
+          onBack={() => setWorkspaceView('chat')}
+          apiBaseUrl={API_BASE_URL}
+        />
       ) : (
         <div className="flex-1 flex flex-col h-full relative z-10 overflow-hidden bg-[#fdfbf7] dark:bg-[#121212]">
         <PWAInstallBanner />

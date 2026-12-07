@@ -2,13 +2,15 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, Eye, EyeOff, XIcon } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, XIcon, Mail } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export type AuthMode = 'signin' | 'signup';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://vidhaan-ai.onrender.com';
 
 export interface AuthModalProps {
   open: boolean;
@@ -44,6 +46,10 @@ export function AuthModal({
 }: AuthModalProps) {
   const [showPassword, setShowPassword] = useState(false);
 
+  const handleGoogleLogin = () => {
+    window.location.href = `${API_BASE_URL}/api/auth/google/login`;
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -77,6 +83,24 @@ export function AuthModal({
               <span className="leading-snug">{error}</span>
             </div>
           )}
+
+          {/* Google OAuth */}
+          <div className="space-y-2">
+            <Button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={loading}
+              className="w-full h-10 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 shadow-sm cursor-pointer hover:bg-slate-50 dark:border-[#2c2c2c] dark:bg-[#121212] dark:text-slate-300 dark:hover:bg-[#1a1a1a] flex items-center justify-center gap-2"
+            >
+              <Mail size={16} className="text-slate-500" />
+              <span className="ml-1">Continue with Google</span>
+            </Button>
+            <div className="relative flex items-center">
+              <div className="flex-1 border-t border-slate-200 dark:border-[#2c2c2c]" />
+              <span className="px-2 text-[10px] text-slate-400 dark:text-slate-500 uppercase font-bold">Or continue with email</span>
+              <div className="flex-1 border-t border-slate-200 dark:border-[#2c2c2c]" />
+            </div>
+          </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
