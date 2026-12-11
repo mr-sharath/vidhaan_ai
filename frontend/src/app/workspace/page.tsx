@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import PWAInstallBanner from '../components/PWAInstallBanner';
+import { apiFetch, refreshSession, setAccessToken, signOutSession } from '@/lib/session';
 import {
   ArrowLeft,
   Trash2,
@@ -28,7 +29,7 @@ interface NotebookCitation {
 interface UserSession {
   id: string;
   email: string;
-  access_token: string;
+  access_token?: string;
 }
 
 export default function WorkspaceNotebook() {
@@ -47,7 +48,7 @@ export default function WorkspaceNotebook() {
   // Fetch Notebook Citations
   const fetchNotebook = async (token: string) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -73,22 +74,24 @@ export default function WorkspaceNotebook() {
     }
 
     // 2. Auth Session Check
-    const cachedUser = localStorage.getItem('vidhaan_user');
-    if (cachedUser) {
+    //    The access token is never persisted to localStorage.  The session is
+    //    restored from the httpOnly refresh cookie instead.
+    (async () => {
       try {
-        const parsed = JSON.parse(cachedUser);
-        setTimeout(() => {
-          setUser(parsed);
-          fetchNotebook(parsed.access_token);
-        }, 0);
+        const restored = await refreshSession();
+        if (restored?.access_token) {
+          setAccessToken(restored.access_token);
+          setUser(restored as unknown as UserSession);
+          fetchNotebook(restored.access_token);
+        } else {
+          // Redirect to home if not signed in
+          window.location.href = '/';
+        }
       } catch (e) {
-        console.error("Auth session parse error:", e);
+        console.error("Auth session restore error:", e);
         window.location.href = '/';
       }
-    } else {
-      // Redirect to home if not signed in
-      window.location.href = '/';
-    }
+    })();
 
     // 4. Default sidebar state on large screens
     if (typeof window !== 'undefined') {
@@ -124,7 +127,7 @@ export default function WorkspaceNotebook() {
     if (!confirm("Are you sure you want to remove this citation from your notebook?")) return;
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${user.access_token}`
@@ -142,7 +145,7 @@ export default function WorkspaceNotebook() {
   const handleSaveNotes = async (citationId: string) => {
     if (!user) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -207,8 +210,9 @@ export default function WorkspaceNotebook() {
   };
 
   // Sign Out Handler
-  const handleSignOut = () => {
-    localStorage.removeItem('vidhaan_user');
+  const handleSignOut = async () => {
+    // Revoke the server side refresh session, then return to the landing page.
+    await signOutSession();
     window.location.href = '/';
   };
 

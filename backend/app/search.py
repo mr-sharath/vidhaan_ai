@@ -70,45 +70,6 @@ def sparse_search(db: Session, query_text: str, limit: int = 30) -> List[Dict[st
         print(f"FTS Query failed: {e}. Falling back to substring match...")
         return fallback_substring_search(db, query_text, limit)
 
-def re_clean_query(query: str) -> str:
-    """
-    Extracts high-value legal keywords (nouns, act titles, section numbers) 
-    and filters out conversational stop words, formatting as a to_tsquery OR string.
-    """
-    import re
-    # Conversational stop words to remove
-    stop_words = {
-        'explain', 'what', 'is', 'the', 'under', 'how', 'does', 'can', 'you', 'tell', 'me', 
-        'about', 'provision', 'provisions', 'section', 'article', 'act', 'law', 'indian',
-        'of', 'in', 'on', 'with', 'for', 'to', 'a', 'an', 'describe', 'summarize', 'find',
-        'search', 'lookup', 'get', 'give', 'show', 'list', 'please', 'here', 'rules', 'rule',
-        'by', 'which', 'are', 'made', 'free', 'consent', 'if', 'from', 'another', 'other', 
-        'any', 'person', 'him', 'himself', 'themselves', 'their', 'his', 'her', 'or', 'and', 
-        'but', 'at', 'out', 'into', 'up', 'off', 'over', 'again', 'further', 'then', 'once', 
-        'there', 'when', 'where', 'why', 'all', 'both', 'each', 'few', 'more', 'most', 'some', 
-        'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than', 'too', 'very', 
-        'will', 'just', 'should', 'now', 'would', 'could', 'may', 'might', 'must', 'shall', 
-        'been', 'being', 'have', 'has', 'had', 'do', 'did', 'having', 'who', 'whom', 'this', 
-        'that', 'these', 'those', 'am', 'was', 'were', 'be', 'i', 'my', 'myself', 'we',
-        'our', 'ours', 'ourselves', 'your', 'yours', 'yourself', 'yourselves', 'he',
-        'she', 'it', 'its', 'itself', 'they', 'them', 'their', 'theirs', 'themselves', 'party',
-        'parties'
-    }
-    
-    # Extract alphanumeric tokens
-    words = re.findall(r'\b\w+\b', query.lower())
-    
-    # Filter words
-    keywords = [w for w in words if w not in stop_words or w.isdigit()]
-    
-    # Fallback to all words if list is empty
-    if not keywords:
-        keywords = words
-        
-    # Join with logical OR operator for tsquery, e.g. "'10' | 'contract'"
-    # This provides wide matching capabilities combined with high-precision ts_rank_cd re-ranking.
-    return " | ".join([f"'{k}'" for k in keywords])
-
 def fallback_substring_search(db: Session, query_text: str, limit: int = 30) -> List[Dict[str, Any]]:
     """Simple database ILIKE fallback for robust search matching."""
     sql = text("""

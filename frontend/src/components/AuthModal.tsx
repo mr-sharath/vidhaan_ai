@@ -47,7 +47,11 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGoogleLogin = () => {
-    window.location.href = `${API_BASE_URL}/api/auth/google/login`;
+    // Ask the API to come back to this exact origin.  The server validates it
+    // against the origin allow-list and falls back to FRONTEND_URL when it is
+    // not permitted, so this can never be used for an open redirect.
+    const redirectTo = `${window.location.origin}/`;
+    window.location.href = `${API_BASE_URL}/api/auth/google/login?redirect_to=${encodeURIComponent(redirectTo)}`;
   };
 
   return (

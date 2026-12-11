@@ -5,6 +5,7 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.2
@@ -16,22 +17,43 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # No default: must be set explicitly in the Render dashboard and must
+      # be at least 32 characters. The app refuses to boot otherwise.
       - key: JWT_SECRET
+        sync: false
+      # Admin account is provisioned/rotated from these values only.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
         sync: false
       - key: FRONTEND_URL
         sync: false
-      - key: OPENROUTER_API_KEY
+      # Comma separated list of EXACT origins allowed for CORS + OAuth redirects.
+      - key: ALLOWED_REDIRECT_ORIGINS
+        sync: false
+      # Object storage for vault uploads (use `s3` - local disk is ephemeral).
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
         sync: false
       - key: ENVIRONMENT
         value: production
-        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GOOGLE_REDIRECT_URI
         value: https://vidhaan-ai.onrender.com/api/auth/google/callback
-        sync: false
 
 databases:
   - name: vidhaan-db

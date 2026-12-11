@@ -10,6 +10,14 @@ import { ChatFooter } from '@/components/ChatFooter';
 import { NotebookDrawer } from '@/components/NotebookDrawer';
 import { AdminDashboard } from '@/components/AdminDashboard';
 import {
+  apiFetch,
+  clearOAuthCodeFromUrl,
+  exchangeOAuthCode,
+  refreshSession,
+  setAccessToken,
+  signOutSession,
+} from '@/lib/session';
+import {
   Scale,
   Database,
   Cpu,
@@ -85,7 +93,7 @@ interface Thread {
 interface UserSession {
   id: string;
   email: string;
-  created_at: string;
+  created_at?: string;
   access_token?: string;
   is_admin?: boolean;
   role?: string;
@@ -294,7 +302,7 @@ export default function VidhaanAIWorkspace() {
 
   const checkBackendHealth = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/health`);
+      const res = await apiFetch(`${API_BASE_URL}/api/health`);
       if (res.ok) {
         console.log("Database connectivity verified.");
       }
@@ -306,7 +314,7 @@ export default function VidhaanAIWorkspace() {
   const fetchThreads = async (userId: string) => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads?user_id=${userId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads?user_id=${userId}`, {
         headers: {
           'Authorization': `Bearer ${user.access_token}`
         }
@@ -343,7 +351,7 @@ export default function VidhaanAIWorkspace() {
   const fetchThreadMessages = async (threadId: string) => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads/${threadId}/messages`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads/${threadId}/messages`, {
         headers: {
           'Authorization': `Bearer ${user.access_token}`
         }
@@ -380,7 +388,7 @@ export default function VidhaanAIWorkspace() {
   const createThread = async (userId: string, title: string) => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -404,7 +412,7 @@ export default function VidhaanAIWorkspace() {
     e.stopPropagation();
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads/${threadId}/pin`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads/${threadId}/pin`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${user.access_token}`
@@ -422,7 +430,7 @@ export default function VidhaanAIWorkspace() {
 
   const fetchPinnedCitations = async (token: string) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -460,7 +468,7 @@ export default function VidhaanAIWorkspace() {
     
     if (isAlreadyPinned) {
       try {
-        const getRes = await fetch(`${API_BASE_URL}/api/notebook`, {
+        const getRes = await apiFetch(`${API_BASE_URL}/api/notebook`, {
           headers: { 'Authorization': `Bearer ${user.access_token}` }
         });
         if (getRes.ok) {
@@ -473,7 +481,7 @@ export default function VidhaanAIWorkspace() {
           const list = await getRes.json();
           const match = list.find((c: NotebookItem) => c.act_title === src.act_title && c.section_title === src.section_title && c.snippet === snippet);
           if (match) {
-            const delRes = await fetch(`${API_BASE_URL}/api/notebook/pin/${match.id}`, {
+            const delRes = await apiFetch(`${API_BASE_URL}/api/notebook/pin/${match.id}`, {
               method: 'DELETE',
               headers: { 'Authorization': `Bearer ${user.access_token}` }
             });
@@ -494,7 +502,7 @@ export default function VidhaanAIWorkspace() {
     }
     
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook/pin`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -518,7 +526,7 @@ export default function VidhaanAIWorkspace() {
     e.stopPropagation();
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads/${threadId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads/${threadId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${user.access_token}`
@@ -558,6 +566,7 @@ export default function VidhaanAIWorkspace() {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           email: authEmail.trim(), 
@@ -567,8 +576,9 @@ export default function VidhaanAIWorkspace() {
       
       if (res.ok) {
         const data = await res.json();
+        // The access token is kept in memory only - never in localStorage.
+        setAccessToken(data.access_token ?? null);
         setUser(data);
-        localStorage.setItem('vidhaan_user', JSON.stringify(data));
         sessionStorage.setItem('vidhaan_fresh_login', 'true');
         setShowAuthModal(false);
         setAuthPassword('');
@@ -584,9 +594,10 @@ export default function VidhaanAIWorkspace() {
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    // Revoke the server side refresh session, then drop the in-memory token.
+    await signOutSession();
     setUser(null);
-    localStorage.removeItem('vidhaan_user');
     setThreads([]);
     setActiveThreadId('');
     setMessages([]);
@@ -601,7 +612,7 @@ export default function VidhaanAIWorkspace() {
     setProfileActionLoading(true);
     setProfileError('');
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${user.access_token}`
@@ -635,14 +646,14 @@ export default function VidhaanAIWorkspace() {
     setProfileActionLoading(true);
     setProfileError('');
     try {
-      const res = await fetch(`${API_BASE_URL}/api/users/me`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/users/me`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${user.access_token}`
         }
       });
       if (res.ok) {
-        handleSignOut();
+        await handleSignOut();
         alert("Account and data successfully deleted.");
       } else {
         const data = await res.json();
@@ -658,7 +669,7 @@ export default function VidhaanAIWorkspace() {
   const handleRenameThread = async (threadId: string, newTitle: string) => {
     if (!newTitle.trim() || !user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/threads/${threadId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/threads/${threadId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -685,41 +696,35 @@ export default function VidhaanAIWorkspace() {
     }, 2000);
   };
 
-  // --- Initial Mount & Load user from localStorage ---
+  // --- Initial Mount & Session Restore ---
   useEffect(() => {
-    const cachedUser = localStorage.getItem('vidhaan_user');
-    if (cachedUser) {
+    // Restore the session from the httpOnly refresh cookie.  The access token
+    // is never persisted to localStorage/sessionStorage, so the cookie is the
+    // only thing that survives a page reload.
+    (async () => {
       try {
-        const parsed = JSON.parse(cachedUser);
-        setTimeout(() => {
-          setUser(parsed);
-        }, 0);
-      } catch (err) {
-        console.error('Failed to parse cached user data', err);
-      }
-    }
-
-    // Handle Google OAuth callback token (?token=...)
-    const params = new URLSearchParams(window.location.search);
-    const tokenFromUrl = params.get('token');
-    if (tokenFromUrl) {
-      (async () => {
-        try {
-          const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
-            headers: { Authorization: `Bearer ${tokenFromUrl}` }
-          });
-          if (res.ok) {
-            const userData = await res.json();
-            const userWithToken = { ...userData, access_token: tokenFromUrl, token_type: 'bearer' };
-            localStorage.setItem('vidhaan_user', JSON.stringify(userWithToken));
-            setUser(userWithToken);
-            window.history.replaceState(null, '', window.location.pathname);
+        // Google OAuth hands off a short lived, single use code (?code=...).
+        // It is exchanged over POST so no JWT ever travels in a URL.
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        if (code) {
+          clearOAuthCodeFromUrl();
+          const oauthUser = await exchangeOAuthCode(code);
+          if (oauthUser) {
+            sessionStorage.setItem('vidhaan_fresh_login', 'true');
+            setUser(oauthUser);
+            return;
           }
-        } catch (err) {
-          console.error('Failed to resolve Google OAuth token', err);
         }
-      })();
-    }
+
+        const restored = await refreshSession();
+        if (restored) {
+          setUser(restored);
+        }
+      } catch (err) {
+        console.error('Failed to restore session', err);
+      }
+    })();
 
     const cachedTheme = localStorage.getItem('vidhaan_theme');
     if (cachedTheme === 'dark') {
@@ -811,7 +816,7 @@ export default function VidhaanAIWorkspace() {
   const fetchKbs = async () => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/kb`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/kb`, {
         headers: { 'Authorization': `Bearer ${user.access_token}` }
       });
       if (res.ok) {
@@ -884,7 +889,7 @@ export default function VidhaanAIWorkspace() {
     if (!user?.access_token || !newKbName.trim()) return;
     setIsCreatingKb(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/kb`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/kb`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -912,7 +917,7 @@ export default function VidhaanAIWorkspace() {
   const handleDeleteKb = async (kbId: string) => {
     if (!user?.access_token || !confirm("Are you sure you want to delete this custom vault and all its files?")) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/kb/${kbId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/kb/${kbId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${user.access_token}` }
       });
@@ -937,7 +942,7 @@ export default function VidhaanAIWorkspace() {
     formData.append("file", file);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/kb/${kbId}/upload`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/kb/${kbId}/upload`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${user.access_token}` },
         body: formData
@@ -958,7 +963,7 @@ export default function VidhaanAIWorkspace() {
   const handleDeleteFile = async (kbId: string, docId: string) => {
     if (!user?.access_token || !confirm("Are you sure you want to delete this file from the custom vault?")) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/kb/${kbId}/documents/${docId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/kb/${kbId}/documents/${docId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${user.access_token}` }
       });
@@ -973,7 +978,7 @@ export default function VidhaanAIWorkspace() {
   const handlePreviewFile = async (kbId: string, docId: string) => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/kb/tickets`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/kb/tickets`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -996,7 +1001,7 @@ export default function VidhaanAIWorkspace() {
   const fetchNotebookCitations = async () => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook`, {
         headers: { 'Authorization': `Bearer ${user.access_token}` }
       });
       if (res.ok) {
@@ -1011,7 +1016,7 @@ export default function VidhaanAIWorkspace() {
   const handleUnpinNotebookCitation = async (citationId: string) => {
     if (!user?.access_token || !confirm("Are you sure you want to remove this citation from your notebook?")) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${user.access_token}` }
       });
@@ -1027,7 +1032,7 @@ export default function VidhaanAIWorkspace() {
   const handleSaveNotebookNotes = async (citationId: string) => {
     if (!user?.access_token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -1159,7 +1164,7 @@ export default function VidhaanAIWorkspace() {
     if (currentMessages.length === 1 && activeThreadId && user) {
       const shortTitle = userQuery.length > 30 ? userQuery.substring(0, 30) + '...' : userQuery;
       // Persist title update to backend
-      fetch(`${API_BASE_URL}/api/threads/${activeThreadId}`, {
+      apiFetch(`${API_BASE_URL}/api/threads/${activeThreadId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -1192,7 +1197,7 @@ export default function VidhaanAIWorkspace() {
         headers['Authorization'] = `Bearer ${user.access_token}`;
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/chat`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/chat`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -1327,7 +1332,7 @@ export default function VidhaanAIWorkspace() {
 
       // Final synchronization reload of thread entries to show updated titles if any
       if (user?.access_token) {
-        const threadListRes = await fetch(`${API_BASE_URL}/api/threads?user_id=${user.id}`, {
+        const threadListRes = await apiFetch(`${API_BASE_URL}/api/threads?user_id=${user.id}`, {
           headers: {
             'Authorization': `Bearer ${user.access_token}`
           }

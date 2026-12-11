@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests (pytest + Alembic)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        # pgvector is required: the schema uses the `vector` extension.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vidhaan_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ENVIRONMENT: development
+      # A CI-only signing key.  Production refuses to boot without a strong
+      # key, so the test suite exercises that behaviour explicitly.
+      JWT_SECRET: ci-only-signing-secret-with-at-least-32-characters
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vidhaan_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vidhaan_test
+      UPLOAD_DIR: ${{ runner.temp }}/vidhaan-uploads
+      FRONTEND_URL: http://localhost:3000
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes=false -r requirements.txt
+
+      - name: Verify pinned requirements are fully pinned
+        run: |
+          if grep -Ev '^\s*(#|$)' requirements.txt | grep -Ev '^[A-Za-z0-9_.-]+(\[[A-Za-z0-9_,.-]+\])?==[0-9]'; then
+            echo "::error::Every dependency in backend/requirements.txt must be pinned with =="
+            exit 1
+          fi
+
+      - name: Run the test suite
+        run: pytest -q
+
+      - name: Apply migrations to a clean database
+        run: alembic -c alembic.ini upgrade head
+
+      - name: Verify the models match the migrations
+        run: alembic -c alembic.ini check
+
+  frontend:
+    name: Frontend (typecheck + lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://vidhaan-ai.onrender.com
+
+  repository-hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: No user uploads may be committed
+        run: |
+          if git ls-files --error-unmatch backend/uploads >/dev/null 2>&1; then
+            echo "::error::backend/uploads is tracked. User uploaded documents must never live in git."
+            exit 1
+          fi
+          tracked_uploads=$(git ls-files | grep -Ei '\.(pdf|docx?)$' | grep -v '^sample_vault_files/' || true)
+          if [ -n "$tracked_uploads" ]; then
+            echo "::error::Document files are tracked in the repository:"
+            echo "$tracked_uploads"
+            exit 1
+          fi
+
+      - name: No hardcoded credentials
+        run: |
+          if grep -RIn --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv \
+            -e 'vidhaan_ai_sovereign_secret_key_2026' \
+            -e 'AdminVidhaan2026' \
+            . | grep -v 'backend/app/config.py' | grep -v 'backend/tests/' | grep -v '.github/workflows/ci.yml'; then
+            echo "::error::A published default credential is still present in the repository."
+            exit 1
+          fi
