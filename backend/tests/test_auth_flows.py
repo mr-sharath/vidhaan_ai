@@ -138,7 +138,7 @@ def test_refresh_rotates_the_cookie_and_invalidates_the_old_token(db_client, db)
 
     # The old refresh token is single use.
     replay = db_client.post(
-        "/api/auth/refresh", cookies={vidhaan_refresh: old_cookie}
+        "/api/auth/refresh", cookies={"vidhaan_refresh": old_cookie}
     )
     assert replay.status_code == 401
 

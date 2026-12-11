@@ -36,7 +36,7 @@ class ChildDocument(Base):
             "ix_child_documents_embedding_cosine_idx",
             "embedding",
             postgresql_using="hnsw",
-            postgresql_with={"vector_cosine_ops": sa_text("true")},
+            postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
     )
 

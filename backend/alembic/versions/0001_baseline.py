@@ -67,7 +67,7 @@ def upgrade() -> None:
         "child_documents",
         ["embedding"],
         postgresql_using="hnsw",
-        postgresql_with={"vector_cosine_ops": sa.text("true")},
+        postgresql_ops={"embedding": "vector_cosine_ops"},
     )
 
     op.create_table(
