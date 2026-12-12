@@ -1,11 +1,18 @@
 # Virtual environments and dependencies
 backend/venv/
+backend/.venv/
 backend/.env
 frontend/node_modules/
 frontend/.next/
 frontend/tsconfig.tsbuildinfo
 node_modules/
 .next/
+
+# Test artefacts
+backend/.pytest_uploads/
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Caches and builds
 __pycache__/
@@ -20,6 +27,8 @@ out/
 # Logs and local runtime artifacts
 *.log
 backend/uploads/
+# Uploaded user documents must never be committed (any extension).
+backend/uploads/**
 
 # PDF and Database files (exclude large static binary files)
 data/
@@ -28,3 +37,6 @@ data/
 
 # Local MCP server config (contains API keys)
 .mcp.json
+
+# gstack runtime root (external checkout; refresh with .opencode/gstack-sync.ps1)
+.opencode/skills/gstack/

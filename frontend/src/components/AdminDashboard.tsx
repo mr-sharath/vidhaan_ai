@@ -5,6 +5,7 @@ import { User as UserIcon, Shield, Settings, Trash2, ChevronLeft, Loader2 } from
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { apiFetch } from '@/lib/session';
 
 export interface AdminUserRow {
   id: string;
@@ -46,8 +47,8 @@ export function AdminDashboard({ user, onBack, apiBaseUrl }: AdminDashboardProps
     setError(null);
     try {
       const [uRes, sRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/api/admin/users`, { headers: headers() }),
-        fetch(`${apiBaseUrl}/api/admin/stats`, { headers: headers() }),
+        apiFetch(`${apiBaseUrl}/api/admin/users`, { headers: headers() }),
+        apiFetch(`${apiBaseUrl}/api/admin/stats`, { headers: headers() }),
       ]);
       if (uRes.ok) setUsers(await uRes.json());
       if (sRes.ok) setStats(await sRes.json());
@@ -65,7 +66,7 @@ export function AdminDashboard({ user, onBack, apiBaseUrl }: AdminDashboardProps
   const updateUser = async (id: string, updates: Partial<AdminUserRow>) => {
     setSaving(id);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/admin/users/${id}`, {
+      const res = await apiFetch(`${apiBaseUrl}/api/admin/users/${id}`, {
         method: 'PATCH',
         headers: headers(),
         body: JSON.stringify(updates),
