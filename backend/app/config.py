@@ -7,12 +7,17 @@ load_dotenv(dotenv_path=os.path.join(os.path.dirname(os.path.dirname(__file__)),
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/postgres"
-    GROQ_API_KEY: str = "gsk_your_groq_api_key_here"
+    LLM_PROVIDER: str = "gemini"  # "gemini" (unified primary) | "groq"
     GEMINI_API_KEY: str = "your_gemini_api_key_here"
+    GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
+    GROQ_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = "openai/gpt-oss-120b"
     HOST: str = "0.0.0.0"
     PORT: int = 8000
+
+    # Cloud Storage (optional in dev; falls back to local uploads/ when empty)
+    GCS_BUCKET_NAME: str = ""
 
     # Auth / JWT
     JWT_SECRET: str = "vidhaan_ai_sovereign_secret_key_2026"
@@ -22,7 +27,7 @@ class Settings(BaseSettings):
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
-    GOOGLE_REDIRECT_URI: str = ""  # e.g. https://vidhaan-ai.onrender.com/api/auth/google/callback
+    GOOGLE_REDIRECT_URI: str = ""
 
     class Config:
         env_file = ".env"

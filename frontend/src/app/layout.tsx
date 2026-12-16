@@ -23,6 +23,18 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  const cspContent = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https:",
+    `connect-src 'self' ${apiUrl} http://localhost:8000 http://127.0.0.1:8000 https://*.up.railway.app https://*.fly.dev https://*.run.app https://*.vidhaanai.online https://*.vidhaanai.com https://*.vercel.app wss:`,
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ') + ';';
+
   return (
     <html
       lang="en"
@@ -31,7 +43,7 @@ export default function RootLayout({
       <head>
         <meta
           httpEquiv="Content-Security-Policy"
-          content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://vidhaan-ai.onrender.com https://*.vercel.app wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+          content={cspContent}
         />
       </head>
       <body className="min-h-full bg-[#fdfbf7] dark:bg-[#121212] text-[#1e293b] dark:text-slate-100 antialiased">

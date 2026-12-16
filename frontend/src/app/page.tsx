@@ -183,6 +183,7 @@ export default function VidhaanAIWorkspace() {
 
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const skipNextThreadFetchRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // --- Carousel Configuration ---
@@ -782,6 +783,10 @@ export default function VidhaanAIWorkspace() {
   // --- Fetch Messages when activeThreadId changes ---
   useEffect(() => {
     if (activeThreadId) {
+      if (skipNextThreadFetchRef.current === activeThreadId) {
+        skipNextThreadFetchRef.current = null;
+        return;
+      }
       // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchThreadMessages(activeThreadId);
     } else {
@@ -1155,21 +1160,11 @@ export default function VidhaanAIWorkspace() {
     const currentMessages = [...messages, userMessage];
     setMessages(currentMessages);
 
-    // Auto update thread title dynamically if first message in conversation
+    // Temporary optimistic title on first message until AI summary title arrives
     if (currentMessages.length === 1 && activeThreadId && user) {
-      const shortTitle = userQuery.length > 30 ? userQuery.substring(0, 30) + '...' : userQuery;
-      // Persist title update to backend
-      fetch(`${API_BASE_URL}/api/threads/${activeThreadId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${user.access_token}`
-        },
-        body: JSON.stringify({ title: shortTitle })
-      }).catch(err => console.error('Failed to update thread title:', err));
-      // We can update the thread title in local list for instant feedback
+      const tempTitle = userQuery.length > 32 ? userQuery.substring(0, 32) + '...' : userQuery;
       setThreads((prev) =>
-        prev.map((t) => (t.id === activeThreadId ? { ...t, title: shortTitle } : t))
+        prev.map((t) => (t.id === activeThreadId && !t.title ? { ...t, title: tempTitle } : t))
       );
     }
 
@@ -1239,7 +1234,19 @@ export default function VidhaanAIWorkspace() {
             try {
               const parsed = JSON.parse(rawData);
 
-              if (currentEvent === 'status') {
+              if (currentEvent === 'thread') {
+                if (parsed?.id) {
+                  skipNextThreadFetchRef.current = parsed.id;
+                  setActiveThreadId(parsed.id);
+                  setThreads((prev) => (prev.some((t) => t.id === parsed.id) ? prev : [parsed, ...prev]));
+                }
+              } else if (currentEvent === 'thread_title') {
+                if (parsed?.thread_id && parsed?.title) {
+                  setThreads((prev) =>
+                    prev.map((t) => (t.id === parsed.thread_id ? { ...t, title: parsed.title } : t))
+                  );
+                }
+              } else if (currentEvent === 'status') {
                 setStatusMessage(parsed);
               } else if (currentEvent === 'model') {
                 activeModel = parsed;

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 
 export type AuthMode = 'signin' | 'signup';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://vidhaan-ai.onrender.com';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 export interface AuthModalProps {
   open: boolean;
@@ -47,7 +47,9 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGoogleLogin = () => {
-    window.location.href = `${API_BASE_URL}/api/auth/google/login`;
+    const redirectTo = typeof window !== 'undefined' ? window.location.origin : '';
+    const query = redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : '';
+    window.location.href = `${API_BASE_URL}/api/auth/google/login${query}`;
   };
 
   return (

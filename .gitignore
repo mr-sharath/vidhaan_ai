@@ -1,5 +1,7 @@
 # Virtual environments and dependencies
 backend/venv/
+backend/.venv/
+.venv/
 backend/.env
 frontend/node_modules/
 frontend/.next/

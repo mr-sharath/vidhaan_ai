@@ -1,0 +1,10 @@
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+uploads/
+__pycache__/
+*.pyc
+.git/
+.DS_Store

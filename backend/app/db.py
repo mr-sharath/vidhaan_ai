@@ -129,8 +129,14 @@ class CustomDocumentChunk(Base):
     
     document = relationship("CustomDocument", back_populates="chunks")
 
-# Create Database Engine
-engine = create_engine(settings.DATABASE_URL)
+# Create Database Engine (tuned for Cloud Run + Supabase Transaction Pooler)
+engine = create_engine(
+    settings.DATABASE_URL,
+    pool_size=5,
+    max_overflow=5,
+    pool_pre_ping=True,
+    pool_recycle=300,
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
