@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { User as UserIcon, Shield, Settings, Trash2, ChevronLeft, Loader2 } from 'lucide-react';
+import { User as UserIcon, Shield, Settings, Trash2, ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,13 +22,14 @@ export interface AdminDashboardProps {
   user: { id: string; email: string; is_admin?: boolean; role?: string; access_token?: string } | null;
   onBack: () => void;
   apiBaseUrl: string;
+  brandSlot?: React.ReactNode;
 }
 
 /**
  * LiteLLM-style admin dashboard for RBAC and per-user rate limit control.
  * Only accessible to users with role=admin.
  */
-export function AdminDashboard({ user, onBack, apiBaseUrl }: AdminDashboardProps) {
+export function AdminDashboard({ user, onBack, apiBaseUrl, brandSlot }: AdminDashboardProps) {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null); // userId being saved
@@ -100,7 +101,7 @@ export function AdminDashboard({ user, onBack, apiBaseUrl }: AdminDashboardProps
               You do not have permission to view the admin dashboard.
             </p>
             <Button onClick={onBack} className="mt-4">
-              <ChevronLeft size={14} /> Back to Chat
+              <ArrowLeft size={14} /> Back to Home
             </Button>
           </div>
         </div>
@@ -111,26 +112,31 @@ export function AdminDashboard({ user, onBack, apiBaseUrl }: AdminDashboardProps
   return (
     <div className="flex-1 flex flex-col h-full bg-[#fdfbf7] dark:bg-[#121212] overflow-hidden">
       {/* Header */}
-      <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
-        <div className="flex items-center gap-3">
+      <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-4 md:px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          {brandSlot && (
+            <>
+              {brandSlot}
+              <span className="text-slate-300 dark:text-[#2c2c2c] hidden sm:inline">|</span>
+            </>
+          )}
           <button
             onClick={onBack}
-            className="flex items-center justify-center p-2 rounded-xl bg-slate-100 dark:bg-[#2c2c2c] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#3c3c3c] transition-colors"
-            title="Back to Chat"
+            className="flex items-center justify-center p-2 rounded-xl bg-slate-100 dark:bg-[#2c2c2c] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#3c3c3c] transition-colors cursor-pointer shrink-0"
+            title="Back to Home"
           >
-            <ChevronLeft size={16} />
-            <span className="ml-2 text-sm font-bold">Back to Chat</span>
+            <ArrowLeft size={16} />
           </button>
-          <div>
-            <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] uppercase tracking-wider">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] uppercase tracking-wider truncate">
               Admin Workbench
             </h2>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono -mt-0.5 uppercase">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono -mt-0.5 uppercase truncate">
               RBAC & Rate Limit Control
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Badge user={user} />
         </div>
       </header>

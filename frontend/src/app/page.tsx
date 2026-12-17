@@ -7,7 +7,6 @@ import { AuthModal } from '@/components/AuthModal';
 import { WelcomeModal } from '@/components/WelcomeModal';
 import { SourceDrawer } from '@/components/SourceDrawer';
 import { ChatFooter } from '@/components/ChatFooter';
-import { NotebookDrawer } from '@/components/NotebookDrawer';
 import { AdminDashboard } from '@/components/AdminDashboard';
 import {
   Scale,
@@ -18,8 +17,7 @@ import {
   Trash2,
   Send,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeft,
   ExternalLink,
   AlertCircle,
   Check,
@@ -44,7 +42,13 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  Shield
+  Shield,
+  LayoutGrid,
+  MessageSquare,
+  MoreVertical,
+  Archive,
+  Pencil,
+  RotateCcw
 } from 'lucide-react';
 
 interface Source {
@@ -68,11 +72,48 @@ interface Message {
     count?: number;
     time_ms?: number;
     type?: string;
+    grounding_mode?: string;
+    grounding_reason?: string;
+    verified_citations?: string[];
+    filtered_out?: number;
   };
   kbUtilization?: {
     utilized: boolean;
     explanation: string;
   };
+}
+
+interface ResearchCanvas {
+  id: string;
+  title: string;
+  topic_type: 'general' | 'legal' | 'news' | 'academic';
+  description?: string | null;
+  canvas_content: string;
+  clip_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ResearchClip {
+  id: string;
+  notebook_id: string;
+  clip_type: 'response' | 'citation' | 'note' | 'link' | 'vault_excerpt';
+  title: string;
+  content: string;
+  source_meta?: {
+    thread_id?: string;
+    thread_title?: string;
+    act_title?: string;
+    section_title?: string;
+    pdf_name?: string;
+    url?: string;
+    model?: string;
+    grounding_mode?: string;
+    [key: string]: unknown;
+  };
+  tags?: string[];
+  notes?: string;
+  created_at: string;
 }
 
 interface Thread {
@@ -114,7 +155,12 @@ export default function VidhaanAIWorkspace() {
   const [authError, setAuthError] = useState<string>('');
 
   // --- Profile & Welcome Modal States ---
-  const [workspaceView, setWorkspaceView] = useState<'chat' | 'profile' | 'vault' | 'notebook' | 'admin'>('chat');
+  const [workspaceView, setWorkspaceView] = useState<'dashboard' | 'chat' | 'profile' | 'vault' | 'notebook' | 'archive' | 'admin'>('dashboard');
+  const [canvasPanelOpen, setCanvasPanelOpen] = useState<boolean>(false);
+  const [homeMenuKey, setHomeMenuKey] = useState<string | null>(null);
+  const [renamingItem, setRenamingItem] = useState<{ kind: 'thread' | 'vault' | 'canvas'; id: string; value: string } | null>(null);
+  const [archivedData, setArchivedData] = useState<{ threads: any[]; vaults: any[]; canvases: any[] }>({ threads: [], vaults: [], canvases: [] });
+  const [archiveTab, setArchiveTab] = useState<'all' | 'threads' | 'vaults' | 'canvases'>('all');
   const [showWelcomeModal, setShowWelcomeModal] = useState<boolean>(false);
   const [welcomeCheckbox, setWelcomeCheckbox] = useState<boolean>(false);
   const [profileActionLoading, setProfileActionLoading] = useState<boolean>(false);
@@ -139,8 +185,6 @@ export default function VidhaanAIWorkspace() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const isLarge = window.matchMedia('(min-width: 768px)').matches;
-      if (isLarge) setSidebarOpen(true); // desktop always open unless explicitly closed
       localStorage.setItem('vidhaan_sidebar_open', String(sidebarOpen));
     }
   }, [sidebarOpen]);
@@ -170,10 +214,32 @@ export default function VidhaanAIWorkspace() {
   const [newKbDesc, setNewKbDesc] = useState('');
   const [isCreatingKb, setIsCreatingKb] = useState(false);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [showNewVaultForm, setShowNewVaultForm] = useState(false);
+  const [vaultSidebarOpen, setVaultSidebarOpen] = useState(true);
   const [pinnedCitationIds, setPinnedCitationIds] = useState<Set<string>>(new Set());
 
-  // --- Inline Notebook States ---
-  const [notebookCitations, setNotebookCitations] = useState<any[]>([]);
+  // --- Research Canvas States ---
+  const [canvases, setCanvases] = useState<ResearchCanvas[]>([]);
+  const [activeCanvasId, setActiveCanvasId] = useState<string>('');
+  const [canvasClips, setCanvasClips] = useState<ResearchClip[]>([]);
+  const [canvasFilter, setCanvasFilter] = useState<'all' | 'response' | 'citation' | 'note'>('all');
+  const [canvasSearchQuery, setCanvasSearchQuery] = useState<string>('');
+  const [canvasSavingState, setCanvasSavingState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [showNewCanvasForm, setShowNewCanvasForm] = useState<boolean>(false);
+  const [newCanvasTitle, setNewCanvasTitle] = useState<string>('');
+  const [newCanvasTopicType, setNewCanvasTopicType] = useState<'general' | 'legal' | 'news' | 'academic'>('general');
+  const [showAddClipForm, setShowAddClipForm] = useState<boolean>(false);
+  const [newClipType, setNewClipType] = useState<'note' | 'link'>('note');
+  const [newClipTitle, setNewClipTitle] = useState<string>('');
+  const [newClipContent, setNewClipContent] = useState<string>('');
+  const [newClipUrl, setNewClipUrl] = useState<string>('');
+  const [newClipTags, setNewClipTags] = useState<string>('');
+  const [pinnedMessageIndices, setPinnedMessageIndices] = useState<Set<number>>(new Set());
+  const [pinPickerKey, setPinPickerKey] = useState<string | null>(null);
+  const [quickCanvasTitle, setQuickCanvasTitle] = useState<string>('');
+  const [pinToast, setPinToast] = useState<string>('');
+  const canvasSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [notebookDraftContent, setNotebookDraftContent] = useState<string>('');
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [editingNotesText, setEditingNotesText] = useState<string>('');
@@ -318,22 +384,12 @@ export default function VidhaanAIWorkspace() {
         const isFreshLogin = sessionStorage.getItem('vidhaan_fresh_login') === 'true';
         if (isFreshLogin) {
           sessionStorage.removeItem('vidhaan_fresh_login');
-          // Start a fresh empty chat when user logs in freshly
-          createThread(userId, "");
-          // Keep sidebar closed on login to lead user directly to chat page
-          setSidebarOpen(false);
-        } else {
-          const urlParams = new URLSearchParams(window.location.search);
-          const urlThreadId = urlParams.get('thread');
-          const threadExists = data.some((t: any) => t.id === urlThreadId);
-          
-          if (urlThreadId && threadExists) {
-            setActiveThreadId(urlThreadId);
-          } else if (data.length > 0) {
-            setActiveThreadId(data[0].id);
-          } else {
-            createThread(userId, "");
-          }
+          setWorkspaceView('dashboard');
+          return;
+        }
+        // Keep activeThreadId cleared on Home so refreshes always land on Home
+        if (workspaceView === 'dashboard') {
+          setActiveThreadId('');
         }
       }
     } catch (err) {
@@ -509,6 +565,31 @@ export default function VidhaanAIWorkspace() {
           next.add(citationKey);
           return next;
         });
+        // Also pin into the active Research Canvas if available
+        if (activeCanvasId) {
+          await fetch(`${API_BASE_URL}/api/canvases/${activeCanvasId}/clips`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${user.access_token}`
+            },
+            body: JSON.stringify({
+              clip_type: 'citation',
+              title: `${src.act_title}${src.section_title ? ` — ${src.section_title}` : ''}`,
+              content: snippet || src.section_title || src.act_title,
+              source_meta: {
+                act_title: src.act_title,
+                section_title: src.section_title,
+                pdf_name: src.pdf_name || null,
+                thread_id: activeThreadId || null,
+              },
+              tags: ['citation'],
+            })
+          });
+          if (workspaceView === 'notebook') {
+            fetchCanvasClips(activeCanvasId);
+          }
+        }
       }
     } catch (err) {
       console.error("Failed to pin citation:", err);
@@ -534,10 +615,8 @@ export default function VidhaanAIWorkspace() {
             setActiveThreadId(filtered[0].id);
           }
         } else {
-          // If no threads remain, create a default one
-          if (user) {
-            createThread(user.id, "Statutory Investigation");
-          }
+          setActiveThreadId('');
+          setMessages([]);
         }
       }
     } catch (err) {
@@ -591,6 +670,8 @@ export default function VidhaanAIWorkspace() {
     setThreads([]);
     setActiveThreadId('');
     setMessages([]);
+    setWorkspaceView('dashboard');
+    setCanvasPanelOpen(false);
     setAuthEmail('');
     setAuthPassword('');
   };
@@ -729,10 +810,12 @@ export default function VidhaanAIWorkspace() {
       }, 0);
     }
     
-    // Automatically close sidebar on narrow mobile screens initially
+    // Automatically close sidebars on narrow mobile screens initially
     if (window.innerWidth < 768) {
       setTimeout(() => {
         setSidebarOpen(false);
+        setVaultSidebarOpen(false);
+        setNotebookSidebarOpen(false);
       }, 0);
     }
     
@@ -767,10 +850,12 @@ export default function VidhaanAIWorkspace() {
       fetchThreads(user.id);
       if (user.access_token) {
         fetchPinnedCitations(user.access_token);
+        fetchCanvases(user.access_token);
       }
     } else {
       setShowWelcomeModal(false);
-      setWorkspaceView('chat');
+      setWorkspaceView('dashboard');
+      setSelectedKbId('none');
       setTimeout(() => {
         setThreads((prev) => prev.length > 0 ? [] : prev);
         setActiveThreadId((prev) => prev ? '' : prev);
@@ -782,6 +867,8 @@ export default function VidhaanAIWorkspace() {
 
   // --- Fetch Messages when activeThreadId changes ---
   useEffect(() => {
+    setPinnedMessageIndices(new Set());
+    setPinPickerKey(null);
     if (activeThreadId) {
       if (skipNextThreadFetchRef.current === activeThreadId) {
         skipNextThreadFetchRef.current = null;
@@ -848,41 +935,190 @@ export default function VidhaanAIWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kbs, user]);
 
-  // Load initial view, thread, and vault states from URL parameters on mount
+  // Keep selectedKbId valid and auto-enable RAG whenever a Custom Vault is active
+  useEffect(() => {
+    if (selectedKbId !== 'none') {
+      setAugmentedMode(true);
+      if (kbs.length > 0 && !kbs.some((k) => k.id === selectedKbId && k.status === 'ready')) {
+        setSelectedKbId('none');
+      }
+    }
+  }, [kbs, selectedKbId]);
+
+  // Always land logged-in users cleanly on Home on normal/hard refresh
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const viewParam = params.get('view');
-    const threadParam = params.get('thread');
-    const vaultParam = params.get('vault');
-    
-    if (viewParam === 'vault' || viewParam === 'profile' || viewParam === 'chat' || viewParam === 'notebook') {
-      setWorkspaceView(viewParam as any);
-    }
-    if (threadParam) {
-      setActiveThreadId(threadParam);
-    }
-    if (vaultParam) {
-      setActiveKbId(vaultParam);
-    }
+    setWorkspaceView('dashboard');
+    setActiveThreadId('');
+    setActiveKbId(null);
+    window.history.replaceState(null, '', '/');
   }, []);
 
-  // Synchronize state changes to URL search parameters reactively
+  // Synchronize URL cleanly: '/' on Home, scoped params only inside a sub-view
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams();
-    if (workspaceView && workspaceView !== 'chat') {
-      params.set('view', workspaceView);
+    if (workspaceView === 'dashboard') {
+      window.history.replaceState(null, '', '/');
+      return;
     }
-    if (activeThreadId) {
+    const params = new URLSearchParams();
+    params.set('view', workspaceView);
+    if (workspaceView === 'chat' && activeThreadId) {
       params.set('thread', activeThreadId);
     }
-    if (activeKbId) {
+    if (workspaceView === 'vault' && activeKbId) {
       params.set('vault', activeKbId);
     }
-    const newUrl = params.toString() ? `/?${params.toString()}` : '/';
-    window.history.replaceState(null, '', newUrl);
+    window.history.replaceState(null, '', `/?${params.toString()}`);
   }, [workspaceView, activeThreadId, activeKbId]);
+
+  const fetchArchive = async () => {
+    if (!user?.access_token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/archive`, {
+        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setArchivedData({
+          threads: data.threads || [],
+          vaults: data.vaults || [],
+          canvases: data.canvases || [],
+        });
+      }
+    } catch (err) {
+      console.error("Failed to fetch archive:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (user && workspaceView === 'archive') {
+      fetchArchive();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, workspaceView]);
+
+  const handleToggleArchive = async (kind: 'thread' | 'vault' | 'canvas', id: string) => {
+    if (!user?.access_token) return;
+    setHomeMenuKey(null);
+    const endpoint =
+      kind === 'thread'
+        ? `${API_BASE_URL}/api/threads/${id}/archive`
+        : kind === 'vault'
+          ? `${API_BASE_URL}/api/kb/${id}/archive`
+          : `${API_BASE_URL}/api/canvases/${id}/archive`;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      });
+      if (res.ok) {
+        if (kind === 'thread') {
+          if (activeThreadId === id) {
+            setActiveThreadId('');
+            setMessages([]);
+          }
+          fetchThreads(user.id);
+        } else if (kind === 'vault') {
+          if (activeKbId === id) setActiveKbId(null);
+          if (selectedKbId === id) setSelectedKbId('none');
+          fetchKbs();
+        } else {
+          if (activeCanvasId === id) {
+            setActiveCanvasId('');
+            setCanvasClips([]);
+            setNotebookDraftContent('');
+          }
+          fetchCanvases(user.access_token);
+        }
+        if (workspaceView === 'archive') {
+          fetchArchive();
+        }
+      }
+    } catch (err) {
+      console.error("Failed to toggle archive:", err);
+    }
+  };
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.access_token || !renamingItem || !renamingItem.value.trim()) return;
+    const { kind, id, value } = renamingItem;
+    const trimmed = value.trim();
+    try {
+      let res: Response;
+      if (kind === 'thread') {
+        res = await fetch(`${API_BASE_URL}/api/threads/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${user.access_token}` },
+          body: JSON.stringify({ title: trimmed })
+        });
+        if (res.ok) setThreads(prev => prev.map(t => (t.id === id ? { ...t, title: trimmed } : t)));
+      } else if (kind === 'vault') {
+        res = await fetch(`${API_BASE_URL}/api/kb/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${user.access_token}` },
+          body: JSON.stringify({ name: trimmed })
+        });
+        if (res.ok) setKbs(prev => prev.map(k => (k.id === id ? { ...k, name: trimmed } : k)));
+      } else {
+        res = await fetch(`${API_BASE_URL}/api/canvases/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${user.access_token}` },
+          body: JSON.stringify({ title: trimmed })
+        });
+        if (res.ok) setCanvases(prev => prev.map(c => (c.id === id ? { ...c, title: trimmed } : c)));
+      }
+      setRenamingItem(null);
+    } catch (err) {
+      console.error("Rename failed:", err);
+    }
+  };
+
+  const handleDeleteHomeItem = async (kind: 'thread' | 'vault' | 'canvas', id: string) => {
+    if (!user?.access_token) return;
+    setHomeMenuKey(null);
+    const label = kind === 'thread' ? 'chat thread' : kind === 'vault' ? 'custom vault' : 'Research Canvas';
+    if (!confirm(`Permanently delete this ${label}?`)) return;
+    const endpoint =
+      kind === 'thread'
+        ? `${API_BASE_URL}/api/threads/${id}`
+        : kind === 'vault'
+          ? `${API_BASE_URL}/api/kb/${id}`
+          : `${API_BASE_URL}/api/canvases/${id}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      });
+      if (res.ok) {
+        if (kind === 'thread') {
+          setThreads(prev => prev.filter(t => t.id !== id));
+          if (activeThreadId === id) {
+            setActiveThreadId('');
+            setMessages([]);
+          }
+        } else if (kind === 'vault') {
+          setKbs(prev => prev.filter(k => k.id !== id));
+          if (activeKbId === id) setActiveKbId(null);
+          if (selectedKbId === id) setSelectedKbId('none');
+        } else {
+          setCanvases(prev => prev.filter(c => c.id !== id));
+          if (activeCanvasId === id) {
+            setActiveCanvasId('');
+            setCanvasClips([]);
+            setNotebookDraftContent('');
+          }
+          fetchCanvases(user.access_token);
+        }
+        if (workspaceView === 'archive') {
+          fetchArchive();
+        }
+      }
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+  };
 
   const handleCreateKb = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -903,6 +1139,7 @@ export default function VidhaanAIWorkspace() {
         setActiveKbId(data.id);
         setNewKbName('');
         setNewKbDesc('');
+        setShowNewVaultForm(false);
       } else {
         const errData = await res.json();
         alert(errData.detail || "Failed to create custom vault.");
@@ -933,8 +1170,8 @@ export default function VidhaanAIWorkspace() {
 
   const handleUploadFile = async (kbId: string, file: File) => {
     if (!user?.access_token || !file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert("File size exceeds the maximum limit of 5MB.");
+    if (file.size > 20 * 1024 * 1024) {
+      alert("File size exceeds the maximum limit of 20MB.");
       return;
     }
     setIsUploadingFile(true);
@@ -997,77 +1234,361 @@ export default function VidhaanAIWorkspace() {
     }
   };
 
-  // --- Inline Notebook Handlers ---
-  const fetchNotebookCitations = async () => {
-    if (!user?.access_token) return;
+  // --- Research Canvas Handlers ---
+  const fetchCanvases = async (tokenOverride?: string) => {
+    const token = tokenOverride || user?.access_token;
+    if (!token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook`, {
-        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      const res = await fetch(`${API_BASE_URL}/api/canvases`, {
+        headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
-        const data = await res.json();
-        setNotebookCitations(data);
+        const data: ResearchCanvas[] = await res.json();
+        setCanvases(data);
+        if (data.length > 0) {
+          const targetId = activeCanvasId && data.some(c => c.id === activeCanvasId) ? activeCanvasId : data[0].id;
+          setActiveCanvasId(targetId);
+          const active = data.find(c => c.id === targetId);
+          if (active) {
+            setNotebookDraftContent(active.canvas_content || '');
+          }
+          fetchCanvasClips(targetId, token);
+        } else {
+          setActiveCanvasId('');
+          setCanvasClips([]);
+          setNotebookDraftContent('');
+        }
       }
     } catch (err) {
-      console.error("Error loading notebook citations:", err);
+      console.error("Error loading research canvases:", err);
     }
   };
 
-  const handleUnpinNotebookCitation = async (citationId: string) => {
-    if (!user?.access_token || !confirm("Are you sure you want to remove this citation from your notebook?")) return;
+  const fetchCanvasClips = async (canvasId: string, tokenOverride?: string) => {
+    const token = tokenOverride || user?.access_token;
+    if (!token || !canvasId) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${canvasId}/clips`, {
+        headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
-        fetchNotebookCitations();
-        fetchPinnedCitations(user.access_token);
+        const data: ResearchClip[] = await res.json();
+        setCanvasClips(data);
       }
     } catch (err) {
-      console.error("Error removing citation:", err);
+      console.error("Error loading canvas clips:", err);
     }
   };
 
-  const handleSaveNotebookNotes = async (citationId: string) => {
-    if (!user?.access_token) return;
+  const handleSelectCanvas = (canvasId: string) => {
+    setActiveCanvasId(canvasId);
+    const found = canvases.find(c => c.id === canvasId);
+    setNotebookDraftContent(found?.canvas_content || '');
+    setCanvasSavingState('idle');
+    fetchCanvasClips(canvasId);
+  };
+
+  const handleCreateCanvas = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!user?.access_token || !newCanvasTitle.trim()) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notebook/pin/${citationId}`, {
-        method: 'PUT',
+      const res = await fetch(`${API_BASE_URL}/api/canvases`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${user.access_token}`
         },
-        body: JSON.stringify({ custom_notes: editingNotesText })
+        body: JSON.stringify({
+          title: newCanvasTitle.trim(),
+          topic_type: 'general',
+        })
       });
       if (res.ok) {
-        setNotebookCitations((prev) =>
-          prev.map((c) => (c.id === citationId ? { ...c, custom_notes: editingNotesText } : c))
-        );
-        setEditingNotesId(null);
+        const created: ResearchCanvas = await res.json();
+        setCanvases(prev => [created, ...prev]);
+        setActiveCanvasId(created.id);
+        setNotebookDraftContent(created.canvas_content || '');
+        setCanvasClips([]);
+        setNewCanvasTitle('');
+        setShowNewCanvasForm(false);
+        if (workspaceView === 'dashboard') {
+          setWorkspaceView('notebook');
+        }
       }
     } catch (err) {
-      console.error("Failed to update notes:", err);
+      console.error("Failed to create research canvas:", err);
     }
   };
 
-  const handleInsertNotebookReference = (c: any) => {
-    if (!notebookTextareaRef.current) return;
-    const citationText = `\n--- REFERENCE ---\nAct: ${c.act_title}\nSection: ${c.section_title || 'Unmarked'}\nSnippet: "${c.snippet}"\nNotes: ${c.custom_notes || 'None'}\n------------------\n\n`;
-    const start = notebookTextareaRef.current.selectionStart;
-    const end = notebookTextareaRef.current.selectionEnd;
-    const currentText = notebookDraftContent;
-    const updatedText = currentText.substring(0, start) + citationText + currentText.substring(end);
-    
-    setNotebookDraftContent(updatedText);
-    localStorage.setItem('vidhaan_notebook_draft', updatedText);
-    
+  const handleDeleteCanvas = async (canvasId: string) => {
+    if (!user?.access_token) return;
+    if (!confirm("Delete this research canvas and all its pinned clips?")) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${canvasId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      });
+      if (res.ok) {
+        const remaining = canvases.filter(c => c.id !== canvasId);
+        setCanvases(remaining);
+        if (remaining.length > 0) {
+          handleSelectCanvas(remaining[0].id);
+        } else {
+          setActiveCanvasId('');
+          setCanvasClips([]);
+          setNotebookDraftContent('');
+        }
+      }
+    } catch (err) {
+      console.error("Failed to delete canvas:", err);
+    }
+  };
+
+  const persistCanvasContent = async (canvasId: string, content: string) => {
+    if (!user?.access_token || !canvasId) return;
+    setCanvasSavingState('saving');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${canvasId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({ canvas_content: content })
+      });
+      if (res.ok) {
+        const updated: ResearchCanvas = await res.json();
+        setCanvases(prev => prev.map(c => (c.id === canvasId ? updated : c)));
+        setCanvasSavingState('saved');
+      }
+    } catch (err) {
+      console.error("Failed to save canvas content:", err);
+      setCanvasSavingState('idle');
+    }
+  };
+
+  const handleCanvasContentChange = (text: string) => {
+    setNotebookDraftContent(text);
+    setCanvases(prev => prev.map(c => (c.id === activeCanvasId ? { ...c, canvas_content: text } : c)));
+    if (canvasSaveTimeoutRef.current) {
+      clearTimeout(canvasSaveTimeoutRef.current);
+    }
+    if (activeCanvasId) {
+      setCanvasSavingState('saving');
+      canvasSaveTimeoutRef.current = setTimeout(() => {
+        persistCanvasContent(activeCanvasId, text);
+      }, 700);
+    }
+  };
+
+  const showPinToast = (canvasTitle: string) => {
+    setPinToast(`Pinned to "${canvasTitle}"`);
+    setTimeout(() => setPinToast(''), 2500);
+  };
+
+  const handlePinCitationToCanvas = async (src: Source, targetCanvasId: string) => {
+    if (!user?.access_token) {
+      setShowAuthModal(true);
+      return;
+    }
+    const snippet = src.snippets && src.snippets.length > 0 ? src.snippets[0] : '';
+    const citationKey = `${src.act_title}-${src.section_title}-${snippet}`;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${targetCanvasId}/clips`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({
+          clip_type: 'citation',
+          title: `${src.act_title}${src.section_title ? ` — ${src.section_title}` : ''}`,
+          content: snippet || src.section_title || src.act_title,
+          source_meta: {
+            act_title: src.act_title,
+            section_title: src.section_title,
+            pdf_name: src.pdf_name || null,
+          },
+          tags: ['citation'],
+        })
+      });
+      if (res.ok) {
+        setPinnedCitationIds((prev) => new Set(prev).add(citationKey));
+        setPinPickerKey(null);
+        const cv = canvases.find((c) => c.id === targetCanvasId);
+        if (targetCanvasId === activeCanvasId) {
+          fetchCanvasClips(targetCanvasId);
+        }
+        fetchCanvases(user.access_token);
+        showPinToast(cv?.title || 'Research Canvas');
+      }
+    } catch (err) {
+      console.error('Failed to pin citation to canvas:', err);
+    }
+  };
+
+  const handlePinMessageToCanvas = async (msgIndex: number, msg: Message, targetCanvasId?: string) => {
+    if (!user?.access_token) {
+      setShowAuthModal(true);
+      return;
+    }
+    const canvasId = targetCanvasId || activeCanvasId;
+    if (!canvasId) return;
+
+    const prevUserMsg = msgIndex > 0 && messages[msgIndex - 1]?.role === 'user' ? messages[msgIndex - 1].content : '';
+    const activeThread = threads.find(t => t.id === activeThreadId);
+    const clipTitle = prevUserMsg
+      ? (prevUserMsg.length > 75 ? prevUserMsg.slice(0, 75) + '...' : prevUserMsg)
+      : (activeThread?.title || 'AI Research Finding');
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${canvasId}/clips`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({
+          clip_type: 'response',
+          title: clipTitle,
+          content: msg.content,
+          source_meta: {
+            model: msg.model || null,
+            grounding_mode: msg.searchMeta?.grounding_mode || null,
+          },
+          tags: [msg.searchMeta?.grounding_mode === 'parametric_fallback' ? 'llm-synthesis' : 'verified-rag'],
+        })
+      });
+      if (res.ok) {
+        setPinnedMessageIndices(prev => new Set(prev).add(msgIndex));
+        setPinPickerKey(null);
+        const cv = canvases.find((c) => c.id === canvasId);
+        if (canvasId === activeCanvasId) {
+          fetchCanvasClips(canvasId);
+        }
+        fetchCanvases(user.access_token);
+        showPinToast(cv?.title || 'Research Canvas');
+      }
+    } catch (err) {
+      console.error("Failed to pin response to canvas:", err);
+    }
+  };
+
+  const handleQuickCreateAndPin = async (
+    onPin: (newCanvasId: string) => Promise<void>
+  ) => {
+    if (!user?.access_token || !quickCanvasTitle.trim()) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({ title: quickCanvasTitle.trim(), topic_type: 'general' })
+      });
+      if (res.ok) {
+        const created: ResearchCanvas = await res.json();
+        setCanvases(prev => [created, ...prev]);
+        setQuickCanvasTitle('');
+        await onPin(created.id);
+      }
+    } catch (err) {
+      console.error('Failed to create canvas and pin:', err);
+    }
+  };
+
+  const handleAddCustomClip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.access_token || !activeCanvasId || !newClipContent.trim()) return;
+    const tags = newClipTags.split(',').map(t => t.trim()).filter(Boolean);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${activeCanvasId}/clips`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({
+          clip_type: newClipType,
+          title: newClipTitle.trim() || (newClipType === 'link' ? 'External Article / Source' : 'Research Note'),
+          content: newClipContent.trim(),
+          source_meta: newClipUrl.trim() ? { url: newClipUrl.trim() } : {},
+          tags,
+        })
+      });
+      if (res.ok) {
+        const created: ResearchClip = await res.json();
+        setCanvasClips(prev => [created, ...prev]);
+        setNewClipTitle('');
+        setNewClipContent('');
+        setNewClipUrl('');
+        setNewClipTags('');
+        setShowAddClipForm(false);
+      }
+    } catch (err) {
+      console.error("Failed to add clip:", err);
+    }
+  };
+
+  const handleDeleteCanvasClip = async (clipId: string) => {
+    if (!user?.access_token || !activeCanvasId) return;
+    if (!confirm("Remove this clip from the research canvas?")) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${activeCanvasId}/clips/${clipId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${user.access_token}` }
+      });
+      if (res.ok) {
+        setCanvasClips(prev => prev.filter(c => c.id !== clipId));
+      }
+    } catch (err) {
+      console.error("Failed to delete clip:", err);
+    }
+  };
+
+  const handleSaveClipNotes = async (clipId: string) => {
+    if (!user?.access_token || !activeCanvasId) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/canvases/${activeCanvasId}/clips/${clipId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.access_token}`
+        },
+        body: JSON.stringify({ notes: editingNotesText })
+      });
+      if (res.ok) {
+        setCanvasClips(prev => prev.map(c => (c.id === clipId ? { ...c, notes: editingNotesText } : c)));
+        setEditingNotesId(null);
+      }
+    } catch (err) {
+      console.error("Failed to update clip notes:", err);
+    }
+  };
+
+  const handleInsertClipToCanvas = (c: ResearchClip) => {
+    const sourceInfo = c.source_meta?.act_title
+      ? `${c.source_meta.act_title}${c.source_meta.section_title ? ` (${c.source_meta.section_title})` : ''}`
+      : (c.source_meta?.url || c.source_meta?.thread_title || c.clip_type.toUpperCase());
+    const block = `\n> **[${c.title}]** _(${sourceInfo})_\n>\n${c.content.split('\n').map(l => `> ${l}`).join('\n')}${c.notes ? `\n\n_Research Note:_ ${c.notes}` : ''}\n\n`;
+
+    const textarea = notebookTextareaRef.current;
+    if (!textarea) {
+      handleCanvasContentChange(notebookDraftContent + block);
+      return;
+    }
+    const start = textarea.selectionStart ?? notebookDraftContent.length;
+    const end = textarea.selectionEnd ?? notebookDraftContent.length;
+    const updated = notebookDraftContent.substring(0, start) + block + notebookDraftContent.substring(end);
+    handleCanvasContentChange(updated);
     setTimeout(() => {
       if (notebookTextareaRef.current) {
         notebookTextareaRef.current.focus();
-        notebookTextareaRef.current.selectionStart = notebookTextareaRef.current.selectionEnd = start + citationText.length;
+        notebookTextareaRef.current.selectionStart = notebookTextareaRef.current.selectionEnd = start + block.length;
       }
-    }, 100);
+    }, 80);
   };
 
   const handleCopyNotebookDraft = () => {
@@ -1077,30 +1598,29 @@ export default function VidhaanAIWorkspace() {
   };
 
   const handleDownloadNotebookDraft = () => {
-    const blob = new Blob([notebookDraftContent], { type: 'text/plain;charset=utf-8' });
+    const active = canvases.find(c => c.id === activeCanvasId);
+    const safeName = (active?.title || 'Research_Canvas').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const blob = new Blob([notebookDraftContent], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'Vidhaan_Legal_Brief.txt';
+    link.download = `${safeName}.md`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
-  // Draft Sync and citations trigger effects
-  useEffect(() => {
-    const savedDraft = localStorage.getItem('vidhaan_notebook_draft');
-    if (savedDraft) {
-      setNotebookDraftContent(savedDraft);
-    } else {
-      setNotebookDraftContent(
-        `# LEGAL BRIEF OUTLINE\n\n## CASE ARGUMENTS & STATUTORY GROUNDS\n\nType your argument outline here. You can insert pinned statutory references from the left panel directly at the cursor using the "Insert Reference" option.\n\n`
-      );
-    }
-  }, []);
-
   useEffect(() => {
     if (user && workspaceView === 'notebook') {
-      fetchNotebookCitations();
+      if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+        setNotebookSidebarOpen(true);
+      }
+      fetchCanvases();
+    }
+    if (user && workspaceView === 'vault') {
+      if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+        setVaultSidebarOpen(true);
+      }
+      fetchKbs();
     }
   }, [user, workspaceView]);
 
@@ -1178,7 +1698,7 @@ export default function VidhaanAIWorkspace() {
 
     let retrievedSources: Source[] = [];
     let activeModel = '';
-    let searchMeta: { count?: number; time_ms?: number; type?: string } | undefined = undefined;
+    let searchMeta: Message['searchMeta'] = undefined;
     let streamedContent = '';
 
     try {
@@ -1262,6 +1782,24 @@ export default function VidhaanAIWorkspace() {
                 ]);
               } else if (currentEvent === 'search_stats') {
                 searchMeta = parsed;
+                setMessages([
+                  ...currentMessages,
+                  {
+                    role: 'assistant',
+                    content: streamedContent,
+                    sources: retrievedSources,
+                    model: activeModel,
+                    searchMeta
+                  }
+                ]);
+              } else if (currentEvent === 'grounding') {
+                searchMeta = {
+                  ...(searchMeta || {}),
+                  grounding_mode: parsed?.mode,
+                  grounding_reason: parsed?.reason,
+                  verified_citations: parsed?.verified_citations,
+                  filtered_out: parsed?.filtered_out,
+                };
                 setMessages([
                   ...currentMessages,
                   {
@@ -1551,7 +2089,7 @@ export default function VidhaanAIWorkspace() {
                 <img src="/icon-192.png" alt="Vidhaan AI" className="w-[36px] h-[36px] sm:w-[42px] sm:h-[42px] object-contain rounded-lg shadow-2xs border border-slate-100 dark:border-slate-800" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-semibold font-extrabold text-lg sm:text-2xl tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2">
+                <h1 className="brand-wordmark text-lg sm:text-2xl text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2">
                   VIDHAAN AI
                 </h1>
                 <p className="text-[7.5px] sm:text-[9.5px] text-slate-500 dark:text-slate-400 font-sans font-bold tracking-widest -mt-0.5 uppercase truncate">
@@ -1605,7 +2143,7 @@ export default function VidhaanAIWorkspace() {
                 Empowering Indian Statutory & Constitutional Research
               </h2>
               <p className="text-base md:text-lg text-slate-600 dark:text-slate-350 leading-relaxed font-sans font-normal">
-                An institutional-grade legal workbench mapping the entire codification landscape of Indian statutory law. Grounded directly in verified legislative drafts with zero disclaimers or AI preamble fluff.
+                An institutional-grade legal and policy research workbench mapping Indian statutory law and private document vaults, powered by Pydantic retrieval guardrails and transparent source citations.
               </p>
               <div className="flex flex-wrap gap-4 pt-2">
                 <button
@@ -1668,16 +2206,16 @@ export default function VidhaanAIWorkspace() {
                 </span>
                 <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 font-medium font-sans">
                   <div className="flex items-center justify-between py-1 border-b border-slate-50 dark:border-[#2c2c2c]">
-                    <span className="text-slate-400">LLM Inference Node</span>
-                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">openai/gpt-oss-120b</span>
+                    <span className="text-slate-400">Primary Inference Model</span>
+                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">gemini-2.5-flash</span>
                   </div>
                   <div className="flex items-center justify-between py-1 border-b border-slate-50 dark:border-[#2c2c2c]">
                     <span className="text-slate-400">Dense Embedding Model</span>
-                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">gemini-embedding-2</span>
+                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">gemini-embedding-2 (768-dim)</span>
                   </div>
                   <div className="flex items-center justify-between py-1">
-                    <span className="text-slate-400">Retrieval Pipeline</span>
-                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">Reciprocal Rank Fusion</span>
+                    <span className="text-slate-400">Retrieval &amp; Guardrails</span>
+                    <span className="text-[#0f2942] dark:text-slate-200 font-semibold text-right">Hybrid RRF + Pydantic Grader</span>
                   </div>
                 </div>
               </div>
@@ -2002,11 +2540,11 @@ export default function VidhaanAIWorkspace() {
                         <h4 className="font-bold text-sm font-semibold">Grounded LLM Synthesis</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
-                        Llama-3.3-70b-versatile processes the verified context, generating detailed legal insights containing exact footnoted acts.
+                        Gemini 2.5 Flash synthesizes responses strictly from verified statutory &amp; vault chunks enforced by Pydantic citation allowlists.
                       </p>
                     </div>
                     <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 text-green-600 rounded-md self-start uppercase">
-                      Llama 70B Engine
+                      Gemini 2.5 Flash Engine
                     </span>
                   </div>
 
@@ -2031,10 +2569,10 @@ export default function VidhaanAIWorkspace() {
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] mb-2">
                         <Notebook size={16} className="text-[#f57c00]" />
-                        <h4 className="font-bold text-sm font-semibold">Case pad & My Notebook</h4>
+                        <h4 className="font-bold text-sm font-semibold">Research Canvas</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
-                        Researchers pin cited statutory references to &ldquo;My Notebook&rdquo; to write drafts, add custom notes, and export brief files.
+                        Researchers pin cited statutory references and AI responses to &ldquo;Research Canvas&rdquo; to write drafts, add custom notes, and export markdown files.
                       </p>
                     </div>
                     <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 text-green-600 rounded-md self-start uppercase">
@@ -2077,7 +2615,7 @@ export default function VidhaanAIWorkspace() {
                         <h4 className="font-bold text-sm font-semibold text-left">Containerized Custom Vaults</h4>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans text-left">
-                        Users create custom vault containers and upload files (.pdf, .docx, .txt) securely. Supports up to 5 concurrent documents.
+                        Users create isolated vault containers and upload files (.pdf, .docx, .txt up to 20MB/file, 100MB/vault) with selective Gemini Vision OCR for scanned PDFs.
                       </p>
                     </div>
                     <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-100 dark:bg-amber-950/20 text-[#f57c00] dark:text-[#dfc380] rounded-md self-start uppercase">
@@ -2234,7 +2772,7 @@ export default function VidhaanAIWorkspace() {
                       </li>
                       <li className="text-xs text-slate-750 dark:text-slate-300 flex items-center gap-2 font-medium">
                         <Check size={14} className="text-slate-400 dark:text-slate-500 shrink-0" />
-                        <span>&ldquo;My Notebook&rdquo; Pinned Citations Panel</span>
+                        <span>&ldquo;Research Canvas&rdquo; Pinned Items Panel</span>
                       </li>
                       <li className="text-xs text-slate-750 dark:text-slate-300 flex items-center gap-2 font-medium">
                         <Check size={14} className="text-slate-400 dark:text-slate-500 shrink-0" />
@@ -2251,7 +2789,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                {/* Version 0.3.2 Card (Active) */}
+                {/* Version 0.3.3 Card (Active) */}
                 <div className="bg-white dark:bg-[#1a1a1a] border-2 border-[#f57c00]/60 dark:border-[#dfc380]/60 rounded-2xl p-6 shadow-md relative overflow-hidden flex flex-col justify-between transition-colors">
                   <div className="absolute top-0 right-0 bg-[#f57c00] dark:bg-[#dfc380] text-white dark:text-slate-950 text-[8px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-bl-lg font-mono">
                     ACTIVE RELEASE
@@ -2259,13 +2797,13 @@ export default function VidhaanAIWorkspace() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#f57c00]/10 dark:bg-[#dfc380]/10 text-[#f57c00] dark:text-[#dfc380] rounded-full uppercase">
-                        v0.3.2 Release
+                        v0.3.3 Release
                       </span>
                       <span className="text-xs text-[#f57c00] dark:text-[#dfc380] font-bold font-mono">ACTIVE</span>
                     </div>
-                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-semibold text-left">Mediated Vaults & Citations</h4>
+                    <h4 className="text-xl font-bold text-[#0f2942] dark:text-white font-semibold text-left">Tuned RAG, Vaults &amp; Research Canvas</h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans text-left">
-                      Isolated custom knowledge vector storage combined with multi-hop mediator RAG pipelines.
+                      FlashRank cross-encoded retrieval, Pydantic verification guardrails, and unified Research Canvas &amp; Vault workflows.
                     </p>
                     <ul className="space-y-2 pt-2 text-left">
                       <li className="text-xs text-slate-750 dark:text-slate-300 flex items-center gap-2 font-medium">
@@ -2278,17 +2816,199 @@ export default function VidhaanAIWorkspace() {
                       </li>
                       <li className="text-xs text-slate-750 dark:text-slate-300 flex items-center gap-2 font-medium">
                         <Check size={14} className="text-[#f57c00] dark:text-[#dfc380] shrink-0" />
-                        <span>Secure Token-Free 15-second Ticket Preview</span>
+                        <span>Secure 60-Second Ticket File Preview</span>
                       </li>
                       <li className="text-xs text-slate-750 dark:text-slate-300 flex items-center gap-2 font-medium">
                         <Check size={14} className="text-[#f57c00] dark:text-[#dfc380] shrink-0" />
-                        <span>Inline Notebook Workspace with URL Query Sync</span>
+                        <span>Research Canvas &amp; Selective Vision OCR</span>
                       </li>
                     </ul>
                   </div>
                   <div className="border-t border-slate-200 dark:border-[#2c2c2c] pt-4 mt-6 text-[10px] text-green-600 dark:text-green-500 font-mono text-center font-bold">
                     Status: Deployed & Active
                   </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Verified Multi-Framework RAG Evaluation & Engineering Story Section */}
+          <section className="bg-slate-50/70 dark:bg-[#0f0f0f] border-t border-slate-200/70 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
+            <div className="max-w-6xl mx-auto space-y-10">
+              <div className="text-center max-w-3xl mx-auto">
+                <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#f57c00]/10 dark:bg-[#dfc380]/10 text-[#f57c00] dark:text-[#dfc380] rounded-full uppercase tracking-wider">
+                  Empirical Benchmark &amp; Trust Audit
+                </span>
+                <h3 className="text-3xl font-extrabold text-[#0f2942] dark:text-white mt-3 mb-3">
+                  Verified Across Independent RAG Evaluators
+                </h3>
+                <p className="text-slate-600 dark:text-slate-400 text-sm font-sans leading-relaxed">
+                  Statutory answers in Vidhaan AI v0.3.3 are benchmarked across 12 canonical Indian statutory and out-of-scope adversarial queries using seven evaluation &amp; observability engines—so researchers can verify retrieval precision, groundedness, and refusal discipline before citing a source.
+                </p>
+              </div>
+
+              {/* Engineering Upgrade Story Callout */}
+              <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-6 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 dark:border-[#2c2c2c] pb-4">
+                  <div className="flex items-center gap-2 text-[#0f2942] dark:text-white">
+                    <ShieldCheck size={18} className="text-[#f57c00] dark:text-[#dfc380] shrink-0" />
+                    <h4 className="font-bold text-base">How Multi-Framework Evaluation Upgraded Our RAG Engine</h4>
+                  </div>
+                  <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-green-500/10 text-green-600 dark:text-green-400 rounded-full uppercase self-start sm:self-auto">
+                    p &lt; 0.05 Statistical Lift
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans text-left">
+                  Running isolated <code className="font-mono text-[11px] text-[#0f2942] dark:text-slate-200">ranx</code> ablations revealed that an unpinned <code className="font-mono text-[11px] text-[#0f2942] dark:text-slate-200">tokenizers</code> upgrade was silently breaking FlashRank cross-encoding (falling back to raw RRF at <strong className="text-slate-800 dark:text-slate-200">0.00 Hit@1</strong>), while sparse-dense misalignment left <strong className="text-slate-800 dark:text-slate-200">80.8%</strong> of legacy child chunks unindexed. Pinning compatible dependencies, backfilling all <strong className="text-slate-800 dark:text-slate-200">5,233</strong> vector chunks, tuning cross-encoder fusion (<code className="font-mono text-[11px] text-[#0f2942] dark:text-slate-200">0.35·CE + 1.0·Lex + 6.0·RRF</code>), and enforcing Pydantic citation verification drove retrieval precision and faithfulness up dramatically while preserving <strong className="text-slate-800 dark:text-slate-200">100% out-of-scope abstention</strong>.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  <div className="bg-slate-50 dark:bg-[#141414] border border-slate-200/80 dark:border-[#2c2c2c] rounded-xl p-3 text-left">
+                    <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">Hit Rate@1 (ranx)</div>
+                    <div className="text-lg font-extrabold text-[#0f2942] dark:text-white mt-0.5">0.00 &rarr; 0.90</div>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-[#141414] border border-slate-200/80 dark:border-[#2c2c2c] rounded-xl p-3 text-left">
+                    <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">Hit Rate@6 (ranx)</div>
+                    <div className="text-lg font-extrabold text-[#0f2942] dark:text-white mt-0.5">0.20 &rarr; 1.00</div>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-[#141414] border border-slate-200/80 dark:border-[#2c2c2c] rounded-xl p-3 text-left">
+                    <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">NDCG@6 Lift</div>
+                    <div className="text-lg font-extrabold text-[#0f2942] dark:text-white mt-0.5">0.126 &rarr; 0.963</div>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-[#141414] border border-slate-200/80 dark:border-[#2c2c2c] rounded-xl p-3 text-left">
+                    <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">OOS Abstention</div>
+                    <div className="text-lg font-extrabold text-green-600 dark:text-green-400 mt-0.5">100% Verified</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Six Active Benchmark Scorecards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-[#0f2942] dark:text-white">ranx v0.3.21</span>
+                      <span className="text-[9px] font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md uppercase font-bold">IR Ablation</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-left">
+                      Deterministic ranking evaluation across dense, sparse, RRF baseline, and FlashRank cross-encoded fusion.
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-[#2c2c2c] pt-3 flex flex-wrap gap-2 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span>Hit@6: <strong>1.00</strong></span>
+                    <span>&middot;</span>
+                    <span>MRR@6: <strong>0.95</strong></span>
+                    <span>&middot;</span>
+                    <span>NDCG@6: <strong>0.963</strong></span>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-[#0f2942] dark:text-white">Promptfoo v0.128</span>
+                      <span className="text-[9px] font-mono px-2 py-0.5 bg-green-500/10 text-green-600 dark:text-green-400 rounded-md uppercase font-bold">Red-Team CI</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-left">
+                      Automated statutory regex verification, out-of-scope refusal assertions, and live prompt-injection defense.
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-[#2c2c2c] pt-3 flex flex-wrap gap-2 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span>Pass Rate: <strong>12/12 (100%)</strong></span>
+                    <span>&middot;</span>
+                    <span><strong>22.1s</strong> Suite</span>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-[#0f2942] dark:text-white">RAGAS v0.4.4</span>
+                      <span className="text-[9px] font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md uppercase font-bold">RAG Triad</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-left">
+                      Reference-aware context precision, recall, answer relevancy, and strict NLI claim decomposition.
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-[#2c2c2c] pt-3 flex flex-wrap gap-2 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span>CtxPrec: <strong>0.95</strong></span>
+                    <span>&middot;</span>
+                    <span>CtxRec: <strong>0.85</strong></span>
+                    <span>&middot;</span>
+                    <span>AnsRel: <strong>0.853</strong></span>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-[#0f2942] dark:text-white">DeepEval v4.3.7</span>
+                      <span className="text-[9px] font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md uppercase font-bold">Legal GEval</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-left">
+                      Unit-tested RAG metrics paired with a domain rubric scoring exact statutory Act and Section citation fidelity.
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-[#2c2c2c] pt-3 flex flex-wrap gap-2 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span>Faith: <strong>0.993</strong></span>
+                    <span>&middot;</span>
+                    <span>Rel: <strong>0.923</strong></span>
+                    <span>&middot;</span>
+                    <span>GEval: <strong>0.73</strong></span>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-[#0f2942] dark:text-white">TruLens v2.17.2</span>
+                      <span className="text-[9px] font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md uppercase font-bold">Span Triad</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-left">
+                      Claim-by-evidence groundedness tracing flagging partial context gaps before hallucinations occur.
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-[#2c2c2c] pt-3 flex flex-wrap gap-2 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span>CtxRel: <strong>0.933</strong></span>
+                    <span>&middot;</span>
+                    <span>Ground: <strong>0.787</strong></span>
+                    <span>&middot;</span>
+                    <span>AnsRel: <strong>1.00</strong></span>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-[#0f2942] dark:text-white">Arize Phoenix v5.0</span>
+                      <span className="text-[9px] font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md uppercase font-bold">Judge Audit</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-left">
+                      Independent LLM-as-Judge template evaluations for faithfulness, non-hallucination, and legal correctness.
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-[#2c2c2c] pt-3 flex flex-wrap gap-2 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span>Correct: <strong>1.00</strong></span>
+                    <span>&middot;</span>
+                    <span>Faith: <strong>0.90</strong></span>
+                    <span>&middot;</span>
+                    <span>Non-Halluc: <strong>0.80</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Langfuse Observability Strip */}
+              <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="space-y-1 text-left">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-[#0f2942] dark:text-white">Langfuse v5.3.0</span>
+                    <span className="text-[9px] font-mono px-2 py-0.5 bg-green-500/10 text-green-600 dark:text-green-400 rounded-md uppercase font-bold">Trace Telemetry Live</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    Dataset <code className="font-mono text-[10px] text-[#0f2942] dark:text-slate-200">vidhaan-ai-legal-rag-v0.3.2</code> &amp; 12 3-span traces (<code className="font-mono text-[10px]">retriever &rarr; guardrail &rarr; generation</code>) verified with cross-framework scores attached.
+                  </p>
+                </div>
+                <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 shrink-0">
+                  Gemini custom RAGAS Faithfulness: <strong>0.198 &rarr; 0.827</strong>
                 </div>
               </div>
             </div>
@@ -2303,7 +3023,7 @@ export default function VidhaanAIWorkspace() {
                 <img src="/icon-192.png" alt="Vidhaan AI" className="w-[24px] h-[24px] object-contain rounded-md shadow-3xs" /> VIDHAAN AI
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
-                {"India's"} premium legal-tech vector ground station. Processing local legal indexes under hybrid reciprocal rank fusion algorithms to yield un-hallucinated legislative analysis.
+                {"India's"} legal and policy research platform combining hybrid Reciprocal Rank Fusion indexing, private knowledge vaults, and Pydantic retrieval guardrails for source-linked analysis.
               </p>
               <div className="text-xs text-slate-500 dark:text-slate-400 font-sans pt-1">
                 <span>Contact & Support: </span>
@@ -2315,9 +3035,9 @@ export default function VidhaanAIWorkspace() {
             <div className="space-y-3">
               <h5 className="font-semibold text-sm text-slate-800 dark:text-slate-200 font-semibold">Document Ingest Metrics</h5>
               <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5 font-sans font-medium">
-                <li>• Ingested Sections: 1,133 pages</li>
-                <li>• Total Vector Dimensions: 768 (gemini-embedding-2)</li>
-                <li>• Active Models: openai/gpt-oss-120b, gemini-2.5-flash</li>
+                <li>• Ingested Sections: 1,133 pages (113 Acts)</li>
+                <li>• Vector Dimensions: 768 (gemini-embedding-2)</li>
+                <li>• Primary Model: gemini-2.5-flash (optional Groq failover)</li>
               </ul>
             </div>
             <div className="space-y-3">
@@ -2372,145 +3092,251 @@ export default function VidhaanAIWorkspace() {
   };
 
   const renderNotebookView = () => {
-    const renderCitationsList = () => (
-      <div className="h-full flex flex-col overflow-hidden bg-[#faf8f5] dark:bg-[#0d0d0d]">
-        <div className="p-4 border-b border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#121212] shrink-0">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-[#0f2942] dark:text-[#dfc380] flex items-center gap-1.5">
-              <BookOpen size={13} className="text-[#f57c00]" />
-              <span>Pinned Citations ({notebookCitations.length})</span>
-            </h2>
-            <button 
-              onClick={() => setNotebookSidebarOpen(false)}
-              className="md:hidden text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer text-xs font-bold p-1"
-              title="Close panel"
+    const activeCanvas = canvases.find((c) => c.id === activeCanvasId);
+    const filteredClips = canvasClips.filter((clip) => {
+      if (canvasFilter === 'response' && clip.clip_type !== 'response') return false;
+      if (canvasFilter === 'citation' && clip.clip_type !== 'citation') return false;
+      if (canvasFilter === 'note' && !['note', 'link', 'vault_excerpt'].includes(clip.clip_type)) return false;
+      if (canvasSearchQuery.trim()) {
+        const q = canvasSearchQuery.toLowerCase();
+        return (
+          clip.title.toLowerCase().includes(q) ||
+          clip.content.toLowerCase().includes(q) ||
+          (clip.notes || '').toLowerCase().includes(q) ||
+          (clip.tags || []).some((t) => t.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    });
+
+    const renderClipsPanel = () => (
+      <div className="flex flex-col space-y-2.5">
+        <div className="px-3 pt-2 pb-2.5 border-b border-slate-200 dark:border-[#2c2c2c] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380] flex items-center gap-1.5">
+              <BookOpen size={12} className="text-[#f57c00]" />
+              <span>Pinned Clips ({filteredClips.length})</span>
+            </div>
+            <button
+              onClick={() => setShowAddClipForm(!showAddClipForm)}
+              className="px-2 py-1 rounded-lg bg-[#0f2942] hover:bg-[#1a365d] dark:bg-[#dfc380] dark:text-slate-900 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              title="Add your own note, link, or excerpt"
             >
-              ✕
+              <Plus size={11} />
+              <span>Add Data</span>
             </button>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">
-            Select or copy statutory segments to draft legal briefings.
-          </p>
+
+          <input
+            type="text"
+            value={canvasSearchQuery}
+            onChange={(e) => setCanvasSearchQuery(e.target.value)}
+            placeholder="Search clips, tags, acts..."
+            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#f57c00]/40"
+          />
+
+          <div className="flex items-center gap-1 text-[10px] font-bold">
+            {([
+              { id: 'all', label: 'All' },
+              { id: 'response', label: 'AI Replies' },
+              { id: 'citation', label: 'Citations' },
+              { id: 'note', label: 'Notes & Links' },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setCanvasFilter(tab.id)}
+                className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                  canvasFilter === tab.id
+                    ? 'bg-[#f57c00] text-white'
+                    : 'bg-slate-100 dark:bg-[#1a1a1a] text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-[#2c2c2c]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {showAddClipForm && (
+            <form onSubmit={handleAddCustomClip} className="p-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#1a1a1a] space-y-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setNewClipType('note')}
+                  className={`flex-1 py-1 rounded text-[10px] font-bold cursor-pointer ${newClipType === 'note' ? 'bg-[#0f2942] text-white' : 'bg-white dark:bg-[#121212] text-slate-500 border border-slate-200 dark:border-[#2c2c2c]'}`}
+                >
+                  Research Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewClipType('link')}
+                  className={`flex-1 py-1 rounded text-[10px] font-bold cursor-pointer ${newClipType === 'link' ? 'bg-[#0f2942] text-white' : 'bg-white dark:bg-[#121212] text-slate-500 border border-slate-200 dark:border-[#2c2c2c]'}`}
+                >
+                  Article / URL
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newClipTitle}
+                onChange={(e) => setNewClipTitle(e.target.value)}
+                placeholder="Clip title (e.g. News report or field note)"
+                className="w-full px-2 py-1.5 rounded border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#121212] text-xs"
+              />
+              {newClipType === 'link' && (
+                <input
+                  type="url"
+                  value={newClipUrl}
+                  onChange={(e) => setNewClipUrl(e.target.value)}
+                  placeholder="https://source-url.com/article"
+                  className="w-full px-2 py-1.5 rounded border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#121212] text-xs"
+                />
+              )}
+              <textarea
+                required
+                rows={3}
+                value={newClipContent}
+                onChange={(e) => setNewClipContent(e.target.value)}
+                placeholder="Paste excerpt, key findings, or personal notes..."
+                className="w-full px-2 py-1.5 rounded border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#121212] text-xs"
+              />
+              <input
+                type="text"
+                value={newClipTags}
+                onChange={(e) => setNewClipTags(e.target.value)}
+                placeholder="Tags (comma-separated, e.g. policy, privacy)"
+                className="w-full px-2 py-1.5 rounded border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#121212] text-xs"
+              />
+              <div className="flex justify-end gap-1.5">
+                <button type="button" onClick={() => setShowAddClipForm(false)} className="px-2.5 py-1 rounded text-[10px] bg-slate-200 dark:bg-[#2c2c2c] cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" className="px-2.5 py-1 rounded text-[10px] bg-[#f57c00] text-white font-bold cursor-pointer">
+                  Save Clip
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans">
-          {notebookCitations.length === 0 ? (
+        <div className="px-3 pb-3 space-y-3 font-sans">
+          {filteredClips.length === 0 ? (
             <div className="text-center py-12 text-slate-400 font-mono text-xs">
-              No citations pinned yet.
+              No research clips yet.
               <br />
               <span className="text-[10px] block mt-1.5">
-                Run statutory queries in the chat and bookmark primary sources.
+                Pin AI responses or citations from any chat, or click &quot;+ Add Data&quot; to attach notes &amp; links.
               </span>
             </div>
           ) : (
-            notebookCitations.map((c) => {
+            filteredClips.map((c) => {
               const isEditing = editingNotesId === c.id;
               return (
                 <div
                   key={c.id}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] hover:shadow-2xs transition-shadow text-left space-y-2.5 relative group"
+                  className="p-3.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] hover:shadow-2xs transition-shadow text-left space-y-2 relative"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#0f2942] dark:text-[#dfc380] font-mono text-[11px] uppercase tracking-wide truncate max-w-[70%]">
-                      {c.section_title || 'Statute Section'}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {c.pdf_name && (() => {
-                        const file = c.pdf_name;
-                        let linkPath = "";
-                        const filename = file.split('/').pop() || "";
-                        if (file.toLowerCase().includes('constitution')) {
-                          linkPath = `constitution/${filename}`;
-                        } else if (file.toLowerCase().includes('legal_affairs') || file.toLowerCase().includes('mediation') || file.toLowerCase().includes('advocates') || file.toLowerCase().includes('notaries')) {
-                          linkPath = `department_of_legal_affairs/${filename}`;
-                        } else if (file.toLowerCase().includes('justice') || file.toLowerCase().includes('courts') || file.toLowerCase().includes('judges') || file.toLowerCase().includes('contempt')) {
-                          linkPath = `department_of_justice/${filename}`;
-                        } else {
-                          linkPath = `legislative_department/${filename}`;
-                        }
-                        const linkUrl = `/data/${encodeURIComponent(linkPath).replace(/%2F/g, '/')}`;
-
-                        return (
-                          <a 
-                            href={linkUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[9px] bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-[#dfc380]/10 text-slate-500 hover:text-[#f57c00] dark:text-slate-400 px-2 py-0.5 rounded font-mono font-bold truncate max-w-[80px] hover:underline transition-colors cursor-pointer"
-                            title={`Open ${c.pdf_name}`}
-                          >
-                            {c.pdf_name}
-                          </a>
-                        );
-                      })()}
-                      <button
-                        onClick={() => handleUnpinNotebookCitation(c.id)}
-                        className="text-slate-400 hover:text-red-500 cursor-pointer p-0.5"
-                        title="Remove citation"
-                      >
-                        <Trash2 size={11} />
-                      </button>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="inline-block text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/10 text-[#f57c00] mr-1.5">
+                        {c.clip_type.replace('_', ' ')}
+                      </span>
+                      <span className="font-bold text-[#0f2942] dark:text-[#dfc380] text-xs break-words">
+                        {c.title}
+                      </span>
                     </div>
+                    <button
+                      onClick={() => handleDeleteCanvasClip(c.id)}
+                      className="text-slate-400 hover:text-red-500 cursor-pointer p-0.5 shrink-0"
+                      title="Remove clip"
+                    >
+                      <Trash2 size={12} />
+                    </button>
                   </div>
 
-                  <p className="text-slate-600 dark:text-slate-300 italic text-[11.5px] leading-relaxed pl-2 border-l-2 border-[#f57c00]/60 font-sans">
-                    &quot;{c.snippet}&quot;
+                  {c.source_meta?.url && (
+                    <a
+                      href={String(c.source_meta.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] text-[#f57c00] hover:underline font-mono truncate max-w-full"
+                    >
+                      <ExternalLink size={10} />
+                      <span className="truncate">{String(c.source_meta.url)}</span>
+                    </a>
+                  )}
+
+                  <p className="text-slate-600 dark:text-slate-300 text-[11.5px] leading-relaxed pl-2 border-l-2 border-[#f57c00]/60 whitespace-pre-wrap line-clamp-6">
+                    {c.content}
                   </p>
 
-                  {/* Annotations / Notes */}
-                  <div className="bg-[#fdfbf7] dark:bg-[#121212] rounded-lg p-2 border border-slate-100 dark:border-[#2c2c2c] text-[11px]">
-                    <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 font-mono">
-                      My Research Notes:
+                  {c.tags && c.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {c.tags.map((t, tIdx) => (
+                        <span key={tIdx} className="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#121212] text-slate-500 font-mono">
+                          #{t}
+                        </span>
+                      ))}
                     </div>
-                    {isEditing ? (
-                      <div className="space-y-1.5">
-                        <textarea
-                          value={editingNotesText}
-                          onChange={(e) => setEditingNotesText(e.target.value)}
-                          className="w-full bg-white dark:bg-[#1a1a1a] border border-slate-300 dark:border-[#2c2c2c] rounded-md p-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none font-sans"
-                          rows={3}
-                          placeholder="Add brief details, court arguments, or notes..."
-                        />
-                        <div className="flex justify-end gap-1.5">
+                  )}
+
+                  {(c.notes || isEditing) ? (
+                    <div className="bg-[#fdfbf7] dark:bg-[#121212] rounded-lg p-2 border border-slate-100 dark:border-[#2c2c2c] text-[11px]">
+                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 font-mono">
+                        Note:
+                      </div>
+                      {isEditing ? (
+                        <div className="space-y-1.5">
+                          <textarea
+                            value={editingNotesText}
+                            onChange={(e) => setEditingNotesText(e.target.value)}
+                            className="w-full bg-white dark:bg-[#1a1a1a] border border-slate-300 dark:border-[#2c2c2c] rounded-md p-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none font-sans"
+                            rows={2}
+                            placeholder="Add note..."
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button onClick={() => setEditingNotesId(null)} className="px-2 py-1 bg-slate-100 dark:bg-[#2c2c2c] rounded text-[10px] cursor-pointer">
+                              Cancel
+                            </button>
+                            <button onClick={() => handleSaveClipNotes(c.id)} className="px-2 py-1 bg-[#f57c00] text-white rounded text-[10px] cursor-pointer font-bold">
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span className="whitespace-pre-wrap leading-relaxed italic">{c.notes}</span>
                           <button
-                            onClick={() => setEditingNotesId(null)}
-                            className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-850 rounded text-[10px] cursor-pointer"
+                            onClick={() => {
+                              setEditingNotesId(c.id);
+                              setEditingNotesText(c.notes || '');
+                            }}
+                            className="text-[#f57c00] hover:underline cursor-pointer font-bold shrink-0"
                           >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={() => handleSaveNotebookNotes(c.id)}
-                            className="px-2 py-1 bg-[#f57c00] hover:bg-[#dd6b20] text-white rounded text-[10px] cursor-pointer font-bold"
-                          >
-                            Save
+                            Edit
                           </button>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-start justify-between gap-2 text-slate-600 dark:text-slate-300">
-                        <span className="whitespace-pre-wrap leading-relaxed font-sans italic">
-                          {c.custom_notes || 'No annotations added. Click edit to add notes.'}
-                        </span>
-                        <button
-                          onClick={() => {
-                            setEditingNotesId(c.id);
-                            setEditingNotesText(c.custom_notes || '');
-                          }}
-                          className="text-[#f57c00] hover:underline cursor-pointer font-bold shrink-0"
-                        >
-                          Edit
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  ) : null}
 
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center gap-2">
                     <button
-                      onClick={() => handleInsertNotebookReference(c)}
+                      onClick={() => handleInsertClipToCanvas(c)}
                       className="flex-1 py-1.5 border border-dashed border-[#f57c00]/40 hover:border-[#f57c00] rounded-lg text-[10.5px] font-bold text-[#f57c00] bg-amber-500/5 hover:bg-amber-500/10 cursor-pointer flex items-center justify-center gap-1.5 transition-all"
                     >
-                      <Plus size={11} />
-                      <span>Insert Reference</span>
+                      <span>Insert into Document</span>
+                      <ArrowRight size={11} />
                     </button>
+                    {!c.notes && !isEditing && (
+                      <button
+                        onClick={() => {
+                          setEditingNotesId(c.id);
+                          setEditingNotesText('');
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2c2c2c] text-[10px] font-semibold text-slate-500 hover:text-[#f57c00] cursor-pointer"
+                      >
+                        + Note
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -2521,78 +3347,126 @@ export default function VidhaanAIWorkspace() {
     );
 
     return (
-      <div className="flex-1 flex flex-col h-full bg-[#fdfbf7] dark:bg-[#121212] overflow-hidden select-text">
-        {/* Header toolbar */}
-        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setWorkspaceView('chat')}
-              className="flex items-center justify-center p-2 rounded-xl bg-slate-150 dark:bg-[#2c2c2c] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-[#2c2c2c] cursor-pointer hover:bg-slate-200 dark:hover:bg-[#3c3c3c] transition-colors"
-              title="Return to Chat Workspace"
-            >
-              <ArrowLeft size={16} />
-            </button>
-            <div>
-              <h3 className="font-bold text-sm text-[#0f2942] dark:text-[#dfc380] text-left">
-                My Legal Notebook
-              </h3>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono tracking-wide -mt-0.5 text-left">
-                WHITEBOARD BRIEF EDITOR
-              </p>
-            </div>
-          </div>
+      <div className="flex-1 flex flex-row h-full relative z-10 overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] select-text">
+        {renderWorkspaceSidebar({
+          isOpen: notebookSidebarOpen,
+          onClose: () => setNotebookSidebarOpen(false),
+          primaryLabel: 'New Canvas',
+          onPrimaryClick: () => setShowNewCanvasForm((v) => !v),
+          body: (
+            <>
+              {showNewCanvasForm && (
+                <form onSubmit={handleCreateCanvas} className="m-2.5 p-3 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] space-y-2 shadow-3xs">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Create Research Canvas
+                  </div>
+                  <input
+                    autoFocus
+                    type="text"
+                    required
+                    value={newCanvasTitle}
+                    onChange={(e) => setNewCanvasTitle(e.target.value)}
+                    placeholder="Canvas title (e.g. DPDP Act Analysis)"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-xs"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <button type="submit" className="flex-1 py-1.5 rounded-lg bg-[#0f2942] dark:bg-[#dfc380] dark:text-slate-900 text-white text-xs font-bold cursor-pointer">
+                      Create
+                    </button>
+                    <button type="button" onClick={() => setShowNewCanvasForm(false)} className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#2c2c2c] text-xs cursor-pointer">
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+              {renderClipsPanel()}
+            </>
+          ),
+        })}
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleCopyNotebookDraft}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] hover:border-slate-350 dark:hover:border-slate-400 rounded-lg text-[11px] font-bold text-slate-655 dark:text-slate-300 bg-white dark:bg-[#1a1a1a] cursor-pointer hover:shadow-xs transition-all"
-            >
-              {notebookCopySuccess ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
-              <span>{notebookCopySuccess ? 'Copied!' : 'Copy'}</span>
-            </button>
-            <button
-              onClick={handleDownloadNotebookDraft}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] hover:border-[#f57c00] dark:hover:border-[#dfc380] rounded-lg text-[11px] font-bold text-slate-655 dark:text-slate-300 hover:text-[#f57c00] dark:hover:text-[#dfc380] bg-white dark:bg-[#1a1a1a] cursor-pointer hover:shadow-xs transition-all"
-            >
-              <Download size={11} />
-              <span>Export</span>
-            </button>
-          </div>
-        </header>
+        <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
+          {renderWorkspaceRightHeader({
+            isSidebarOpen: notebookSidebarOpen,
+            onExpandSidebar: () => setNotebookSidebarOpen(true),
+            leftContent: (
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] flex items-center gap-1.5 shrink-0">
+                  <Notebook size={15} className="text-[#f57c00]" />
+                  <span className="hidden sm:inline">Research Canvas</span>
+                </h2>
+                {canvases.length > 0 && (
+                  <div className="flex items-center gap-1 min-w-0">
+                    <select
+                      value={activeCanvasId}
+                      onChange={(e) => handleSelectCanvas(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-xs font-bold text-[#0f2942] dark:text-slate-200 focus:outline-none cursor-pointer max-w-[240px] truncate"
+                    >
+                      {canvases.map((cv) => (
+                        <option key={cv.id} value={cv.id}>
+                          {cv.title}
+                        </option>
+                      ))}
+                    </select>
+                    {activeCanvas && (
+                      <button
+                        onClick={() => handleDeleteCanvas(activeCanvas.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 cursor-pointer shrink-0"
+                        title="Delete selected canvas"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ),
+            rightContent: (
+              <>
+                {canvasSavingState !== 'idle' && (
+                  <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
+                    {canvasSavingState === 'saving' ? 'Saving...' : 'Saved to DB'}
+                  </span>
+                )}
+                <button
+                  onClick={handleCopyNotebookDraft}
+                  className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-[#1a1a1a] cursor-pointer hover:border-[#f57c00] transition-colors"
+                >
+                  {notebookCopySuccess ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                  <span>{notebookCopySuccess ? 'Copied!' : 'Copy'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadNotebookDraft}
+                  className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] hover:border-[#f57c00] dark:hover:border-[#dfc380] rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-[#f57c00] dark:hover:text-[#dfc380] bg-white dark:bg-[#1a1a1a] cursor-pointer transition-colors"
+                >
+                  <Download size={12} />
+                  <span>Export .md</span>
+                </button>
+              </>
+            ),
+          })}
 
-        {/* Notebook Body layout */}
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
-          {/* Notebook citations panel */}
-          <div className={`hidden md:flex flex-col bg-[#faf8f5] dark:bg-[#0d0d0d] border-r border-slate-200 dark:border-[#2c2c2c] overflow-hidden transition-all duration-300 shrink-0 ${
-            notebookSidebarOpen ? 'w-80 lg:w-96' : 'w-0 border-r-0'
-          }`}>
-            {renderCitationsList()}
-          </div>
-
-          {/* Mobile notebook drawer citations */}
-          {/* Mobile notebook drawer citations */}
-          <NotebookDrawer
-            open={notebookSidebarOpen}
-            onOpenChange={setNotebookSidebarOpen}
-          >
-            {renderCitationsList()}
-          </NotebookDrawer>
-
-          {/* Text Editor Board */}
-          <div className="flex-1 p-6 overflow-hidden flex flex-col bg-white dark:bg-[#121212]">
-            <span className="text-[10px] font-bold font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2 text-left">
-              Notebook Editor Whiteboard
-            </span>
-            <textarea
-              ref={notebookTextareaRef}
-              value={notebookDraftContent}
-              onChange={(e) => {
-                setNotebookDraftContent(e.target.value);
-                localStorage.setItem('vidhaan_notebook_draft', e.target.value);
-              }}
-              className="flex-1 w-full h-full bg-[#faf8f5] dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-6 text-sm text-slate-800 dark:text-slate-200 font-mono leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#f57c00]/50 dark:focus:ring-[#dfc380]/50 shadow-inner overflow-y-auto resize-none"
-              placeholder="Case Brief Outline..."
-            />
+          <div className="flex-1 p-4 md:p-6 overflow-hidden flex flex-col bg-[#fdfbf7] dark:bg-[#121212]">
+            {canvases.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3 p-8 select-none">
+                <Notebook size={44} className="text-slate-300 dark:text-slate-700 stroke-[1.5]" />
+                <div>
+                  <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                    No Research Canvas Selected
+                  </h4>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-sm">
+                    Click &quot;New Canvas&quot; in the left panel to start collecting pinned responses, citations, and notes.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <textarea
+                ref={notebookTextareaRef}
+                value={notebookDraftContent}
+                onChange={(e) => handleCanvasContentChange(e.target.value)}
+                className="flex-1 w-full h-full bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-6 text-sm text-slate-800 dark:text-slate-200 font-mono leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#f57c00]/50 dark:focus:ring-[#dfc380]/50 shadow-inner overflow-y-auto resize-none"
+                placeholder="# Research Canvas&#10;&#10;Write your notes, brief, or document here. Pin AI responses or citations from any chat, or insert clips from the left panel."
+              />
+            )}
           </div>
         </div>
       </div>
@@ -2601,142 +3475,167 @@ export default function VidhaanAIWorkspace() {
 
   const renderVaultView = () => {
     const activeKb = kbs.find(k => k.id === activeKbId);
-    
+
     return (
-      <div className="flex-1 flex flex-col h-full bg-[#fdfbf7] dark:bg-[#121212] select-text overflow-hidden">
-        {/* Vault Header */}
-        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setWorkspaceView('chat')}
-              className="flex items-center justify-center p-2 rounded-xl bg-slate-150 dark:bg-[#2c2c2c] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-[#2c2c2c] cursor-pointer hover:bg-slate-200 dark:hover:bg-[#3c3c3c] transition-colors"
-              title="Return to Chat"
-            >
-              <ArrowLeft size={14} className="stroke-[2.5]" />
-            </button>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-[#dfc380] font-sans uppercase tracking-wider flex items-center gap-2">
-              <FolderOpen size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
-              <span>Custom Knowledge Vaults</span>
-            </h2>
-          </div>
-        </header>
-
-        {/* Vault Dashboard Content */}
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-          {/* LEFT PANEL: Vaults List */}
-          <div className="w-full md:w-80 border-r border-slate-200 dark:border-[#2c2c2c] bg-slate-50/50 dark:bg-[#0d0d0d]/40 flex flex-col overflow-y-auto p-4 space-y-4 shrink-0">
-            {/* Create Vault Form */}
-            <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-4 shadow-3xs space-y-3">
-              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-350 uppercase tracking-wider">
-                Create New Vault
-              </h3>
-              <form onSubmit={handleCreateKb} className="space-y-2">
-                <input
-                  type="text"
-                  placeholder="Vault Name (e.g. Eviction Notice)"
-                  value={newKbName}
-                  onChange={(e) => setNewKbName(e.target.value)}
-                  maxLength={50}
-                  required
-                  className="w-full bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-sans font-medium focus:outline-none focus:border-[#f57c00] dark:focus:border-[#dfc380]"
-                />
-                <textarea
-                  placeholder="Optional description..."
-                  value={newKbDesc}
-                  onChange={(e) => setNewKbDesc(e.target.value)}
-                  maxLength={200}
-                  rows={2}
-                  className="w-full bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-sans font-medium focus:outline-none focus:border-[#f57c00] dark:focus:border-[#dfc380] resize-none"
-                />
-                <button
-                  type="submit"
-                  disabled={isCreatingKb}
-                  className="w-full py-2 bg-[#0f2942] dark:bg-[#dfc380] hover:bg-[#1a365d] dark:hover:bg-[#d0b370] text-white dark:text-slate-900 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isCreatingKb ? "Creating..." : "Create Vault Container"}
-                </button>
-              </form>
-            </div>
-
-            {/* Vaults Grid List */}
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest pl-1 font-mono">
-                My Vault Containers ({kbs.length})
-              </h3>
-              
-              {kbs.length === 0 ? (
-                <div className="text-center py-6 text-xs text-slate-400 dark:text-slate-500 font-sans">
-                  No vaults created yet. Create one above to get started.
-                </div>
-              ) : (
-                kbs.map((kb) => {
-                  const isActive = kb.id === activeKbId;
-                  const isProcessing = kb.status === 'processing';
-                  const isFailed = kb.status === 'failed';
-                  
-                  return (
-                    <div
-                      key={kb.id}
-                      onClick={() => setActiveKbId(kb.id)}
-                      className={`p-3.5 border rounded-2xl transition-all cursor-pointer relative group flex flex-col gap-1.5 ${
-                        isActive
-                          ? 'border-[#f57c00] dark:border-[#dfc380] bg-[#f57c00]/5 dark:bg-[#dfc380]/5 shadow-3xs'
-                          : 'border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] hover:border-slate-350 dark:hover:border-slate-650'
-                      }`}
+      <div className="flex-1 flex flex-row h-full relative z-10 overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] select-text">
+        {renderWorkspaceSidebar({
+          isOpen: vaultSidebarOpen,
+          onClose: () => setVaultSidebarOpen(false),
+          primaryLabel: 'New Vault',
+          onPrimaryClick: () => setShowNewVaultForm((v) => !v),
+          body: (
+            <div className="px-2.5 py-2 space-y-3">
+              {(showNewVaultForm || kbs.length === 0) && (
+                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-xl p-3 shadow-3xs space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      Create New Vault
+                    </h3>
+                    {kbs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowNewVaultForm(false)}
+                        className="text-[10px] text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <form onSubmit={handleCreateKb} className="space-y-2">
+                    <input
+                      type="text"
+                      placeholder="Vault Name (e.g. Eviction Notice)"
+                      value={newKbName}
+                      onChange={(e) => setNewKbName(e.target.value)}
+                      maxLength={50}
+                      required
+                      className="w-full bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 font-sans font-medium focus:outline-none focus:border-[#f57c00] dark:focus:border-[#dfc380]"
+                    />
+                    <textarea
+                      placeholder="Optional description..."
+                      value={newKbDesc}
+                      onChange={(e) => setNewKbDesc(e.target.value)}
+                      maxLength={200}
+                      rows={2}
+                      className="w-full bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 font-sans font-medium focus:outline-none focus:border-[#f57c00] dark:focus:border-[#dfc380] resize-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isCreatingKb}
+                      className="w-full py-1.5 bg-[#0f2942] dark:bg-[#dfc380] hover:bg-[#1a365d] dark:hover:bg-[#d0b370] text-white dark:text-slate-900 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-850 dark:text-slate-100 truncate max-w-[150px]">
-                          {kb.name}
-                        </span>
-                        
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteKb(kb.id);
-                          }}
-                          className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/50 cursor-pointer shrink-0"
-                          title="Delete Vault"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
-
-                      {kb.description && (
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                          {kb.description}
-                        </p>
-                      )}
-
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/40 text-[9px] font-medium font-sans">
-                        <span className="text-slate-400 dark:text-slate-500">
-                          {kb.documents?.length || 0} / 5 files
-                        </span>
-                        
-                        {/* Status badges */}
-                        {isProcessing ? (
-                          <span className="text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 px-1.5 py-0.5 rounded-md font-bold animate-pulse flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-ping" />
-                            Processing
-                          </span>
-                        ) : isFailed ? (
-                          <span className="text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 px-1.5 py-0.5 rounded-md font-bold">
-                            Failed
-                          </span>
-                        ) : (
-                          <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/20 px-1.5 py-0.5 rounded-md font-bold flex items-center gap-0.5">
-                            <Check size={9} className="stroke-[3]" /> Ready
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
+                      {isCreatingKb ? "Creating..." : "Create Vault"}
+                    </button>
+                  </form>
+                </div>
               )}
-            </div>
-          </div>
 
-          {/* RIGHT PANEL: Ingested Files & Details */}
-          <div className="flex-1 bg-white dark:bg-[#121212] overflow-y-auto p-6 space-y-6">
+              <div className="space-y-1.5">
+                <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-2 py-1 font-mono select-none">
+                  My Vault Containers ({kbs.length})
+                </div>
+
+                {kbs.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-slate-400 dark:text-slate-500 font-sans">
+                    No vaults created yet. Create one above to get started.
+                  </div>
+                ) : (
+                  kbs.map((kb) => {
+                    const isActive = kb.id === activeKbId;
+                    const isProcessing = kb.status === 'processing';
+                    const isFailed = kb.status === 'failed';
+
+                    return (
+                      <div
+                        key={kb.id}
+                        onClick={() => setActiveKbId(kb.id)}
+                        className={`p-2.5 rounded-xl transition-all cursor-pointer relative group flex flex-col gap-1.5 ${
+                          isActive
+                            ? 'bg-[#0f2942]/10 dark:bg-[#dfc380]/10 border-l-[3px] border-[#f57c00] text-[#0f2942] dark:text-[#dfc380]'
+                            : 'border border-slate-200/80 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] hover:border-[#f57c00]/60'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-850 dark:text-slate-100 truncate">
+                            {kb.name}
+                          </span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteKb(kb.id);
+                            }}
+                            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/50 cursor-pointer shrink-0"
+                            title="Delete Vault"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+
+                        {kb.description && (
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                            {kb.description}
+                          </p>
+                        )}
+
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/40 text-[9px] font-medium font-sans">
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {kb.documents?.length || 0} / 5 files
+                          </span>
+
+                          {isProcessing ? (
+                            <span className="text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 px-1.5 py-0.5 rounded-md font-bold animate-pulse flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-ping" />
+                              Processing
+                            </span>
+                          ) : isFailed ? (
+                            <span className="text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 px-1.5 py-0.5 rounded-md font-bold">
+                              Failed
+                            </span>
+                          ) : (
+                            <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/20 px-1.5 py-0.5 rounded-md font-bold flex items-center gap-0.5">
+                              <Check size={9} className="stroke-[3]" /> Ready
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          ),
+        })}
+
+        {/* RIGHT PANEL: Ingested Files & Details */}
+        <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden bg-white dark:bg-[#121212]">
+          {renderWorkspaceRightHeader({
+            isSidebarOpen: vaultSidebarOpen,
+            onExpandSidebar: () => setVaultSidebarOpen(true),
+            leftContent: (
+              <div className="flex items-center gap-2 min-w-0">
+                <FolderOpen size={15} className="text-[#f57c00] dark:text-[#dfc380] shrink-0" />
+                <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] truncate font-sans">
+                  {activeKb ? activeKb.name : 'Custom Knowledge Vaults'}
+                </h2>
+              </div>
+            ),
+            rightContent: activeKb && activeKb.status === 'ready' ? (
+              <button
+                onClick={() => {
+                  setSelectedKbId(activeKb.id);
+                  setAugmentedMode(true);
+                  setWorkspaceView('chat');
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f2942] hover:bg-[#1a365d] dark:bg-[#dfc380] dark:text-slate-900 text-white text-xs font-bold cursor-pointer transition-colors"
+                title="Open Chat with this Custom Vault & RAG Mode enabled"
+              >
+                <MessageSquare size={13} />
+                <span>Chat with Vault</span>
+              </button>
+            ) : null,
+          })}
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {!activeKb ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-3 p-12 select-none">
                 <Folder size={48} className="text-slate-300 dark:text-slate-700 stroke-[1.5]" />
@@ -2790,7 +3689,7 @@ export default function VidhaanAIWorkspace() {
                 {/* File Upload zone */}
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
-                    Upload Documents (Limit: 5 files, 5MB max, PDF/DOCX/TXT)
+                    Upload Documents (Limit: 5 files, 20MB max/file, 100MB max/vault, PDF/DOCX/TXT)
                   </h4>
                   
                   <div className="border-2 border-dashed border-slate-200 dark:border-[#2c2c2c] hover:border-[#f57c00] dark:hover:border-[#dfc380] rounded-2xl p-6 transition-all bg-slate-50/20 dark:bg-[#1a1a1a]/10 flex flex-col items-center justify-center text-center cursor-pointer relative">
@@ -2919,21 +3818,38 @@ export default function VidhaanAIWorkspace() {
   const renderProfileView = () => {
     return (
       <div className="flex-1 flex flex-col h-full bg-[#fdfbf7] dark:bg-[#121212] select-text overflow-y-auto">
-        {/* Profile Header */}
-        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
-          <div className="flex items-center gap-3">
+        {/* Profile Header — Unified Brand Top-Left, Zero Right-Side Redundancy */}
+        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-4 md:px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            {renderBrandHomeButton('sm')}
+            <span className="text-slate-300 dark:text-[#2c2c2c] hidden sm:inline">|</span>
             <button
-              onClick={() => setWorkspaceView('chat')}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] hover:border-[#f57c00] text-slate-750 dark:text-slate-350 hover:text-[#f57c00] rounded-lg transition-colors cursor-pointer text-xs font-bold font-sans"
-              title="Return to Chat Workspace"
+              onClick={() => setWorkspaceView('dashboard')}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#2c2c2c] dark:hover:bg-[#3c3c3c] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+              title="Back to Home"
             >
-              <ArrowLeft size={14} />
-              <span>Back to Chat</span>
+              <ArrowLeft size={16} />
             </button>
-            <span className="text-slate-300 dark:text-[#2c2c2c]">|</span>
-            <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] font-sans uppercase">
+            <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] font-sans uppercase truncate">
               User Profile & Settings
             </h2>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#121212] dark:hover:bg-[#2c2c2c] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#2c2c2c] cursor-pointer"
+              title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {darkMode ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} />}
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 cursor-pointer"
+              title="Logout"
+            >
+              <LogOut size={13} />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
           </div>
         </header>
 
@@ -3062,107 +3978,92 @@ export default function VidhaanAIWorkspace() {
     );
   };
 
-  // --- RENDER DUAL PERSISTENT WORKSPACE ---
-  const activeChat = threads.find((t) => t.id === activeThreadId);
+  const renderBrandHomeButton = (size: 'sm' | 'md' = 'sm') => (
+    <button
+      type="button"
+      onClick={() => setWorkspaceView('dashboard')}
+      className="flex items-center gap-2.5 text-left cursor-pointer hover:opacity-85 transition-opacity shrink-0"
+      title="Go to Home"
+    >
+      <img
+        src="/icon-192.png"
+        alt="Vidhaan AI"
+        className={`${size === 'md' ? 'w-7 h-7' : 'w-[28px] h-[28px]'} object-contain rounded-md shadow-3xs border border-slate-100 dark:border-slate-850`}
+      />
+      <div>
+        <span className={`brand-wordmark ${size === 'md' ? 'text-base text-[#0f2942]' : 'text-sm text-slate-900'} dark:text-white uppercase block`}>
+          Vidhaan AI
+        </span>
+        <div className="text-[8px] text-slate-500 dark:text-slate-400 font-sans -mt-0.5 uppercase tracking-wider font-bold">
+          version 0.3.3
+        </div>
+      </div>
+    </button>
+  );
 
-  return (
-    <div className={`workspace-shell flex flex-row h-screen w-screen overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] text-slate-800 dark:text-slate-100 fixed inset-0 ${darkMode ? 'dark' : ''}`}>
-      
-      {/* ================================================================= */}
-      {/* 1. LEFT SIDEBAR: ACTIVE DATABASE THREADS & AUTH                   */}
-      {/* ================================================================= */}
-      <div
+  /**
+   * Shared collapsible left sidebar shell used uniformly by Chat, Custom Vaults, and Research Canvas.
+   * Keeps the brand mark fixed at the top-left, collapse toggle on the top-right of the sidebar,
+   * consistent Home + Primary New action, scrollable container body, and Theme/Profile/Logout footer.
+   */
+  const renderWorkspaceSidebar = ({
+    isOpen,
+    onClose,
+    primaryLabel,
+    onPrimaryClick,
+    body,
+  }: {
+    isOpen: boolean;
+    onClose: () => void;
+    primaryLabel: string;
+    onPrimaryClick: () => void;
+    body: React.ReactNode;
+  }) => (
+    <>
+      <aside
         className={`${
-          sidebarOpen 
-            ? 'translate-x-0 w-[80vw] max-w-[300px] md:w-80 shadow-2xl md:shadow-none' 
-            : '-translate-x-full w-[80vw] max-w-[300px] md:w-0 md:translate-x-0'
+          isOpen
+            ? 'translate-x-0 w-[82vw] max-w-[320px] md:w-80 shadow-2xl md:shadow-none'
+            : '-translate-x-full w-[82vw] max-w-[320px] md:w-0 md:translate-x-0 md:border-r-0'
         } md:translate-x-0 fixed md:static inset-y-0 left-0 transition-all duration-300 ease-in-out border-r border-slate-200 dark:border-[#2c2c2c] bg-[#f8fafc] dark:bg-[#0d0d0d] flex flex-col h-full z-30 md:z-20 overflow-hidden shrink-0`}
       >
-        {/* Workspace Brand and Logo */}
+        {/* Top-Left Brand + Collapse Button */}
         <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-[#2c2c2c] h-16 shrink-0 bg-white dark:bg-[#0a0a0a] text-slate-800 dark:text-white transition-colors">
-          <div className="flex items-center gap-2.5">
-            <div className="shrink-0 flex items-center justify-center">
-              <img src="/icon-192.png" alt="Vidhaan AI" className="w-[28px] h-[28px] object-contain rounded-md shadow-3xs border border-slate-100 dark:border-slate-850" />
-            </div>
-            <div>
-              <span className="font-semibold font-bold text-sm tracking-wide text-slate-900 dark:text-white uppercase block">
-                Vidhaan AI
-              </span>
-              <div className="text-[8px] text-slate-500 dark:text-slate-400 font-sans -mt-0.5 uppercase tracking-wider font-bold">
-                version 0.3.2
-              </div>
-            </div>
-          </div>
+          {renderBrandHomeButton('sm')}
+          <button
+            onClick={onClose}
+            className="p-1.5 hover:bg-slate-100 dark:hover:bg-[#1a1a1a] rounded-lg text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+            title="Collapse sidebar"
+          >
+            <PanelLeft size={16} />
+          </button>
         </div>
 
-        {/* Create Thread & Notebook Actions */}
-        <div className="p-3 shrink-0 space-y-2">
+        {/* Home & Primary Container Action */}
+        <div className="p-3 shrink-0 space-y-2 border-b border-slate-200/70 dark:border-[#2c2c2c]/70">
           <button
-            onClick={() => createThread(user.id, "")}
+            onClick={() => setWorkspaceView('dashboard')}
+            className="flex items-center justify-center gap-2 w-full py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-[#0f2942] dark:text-[#dfc380] hover:border-[#f57c00] transition-all cursor-pointer"
+          >
+            <LayoutGrid size={14} />
+            <span>Home</span>
+          </button>
+
+          <button
+            onClick={onPrimaryClick}
             className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 hover:border-[#f57c00] dark:hover:border-[#dfc380] shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
           >
             <Plus size={14} />
-            <span>New Chat</span>
-          </button>
-
-          <button
-            onClick={() => setWorkspaceView(workspaceView === 'notebook' ? 'chat' : 'notebook')}
-            className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-xs font-bold border transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer shadow-xs ${
-              workspaceView === 'notebook'
-                ? 'bg-amber-50/60 dark:bg-[#dfc380]/10 border-[#f57c00] dark:border-[#dfc380] text-[#f57c00] dark:text-[#dfc380]'
-                : 'border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 hover:border-[#f57c00] dark:hover:border-[#dfc380]'
-            }`}
-            title="Open Pinned Citations & Case Drafts"
-          >
-            <Notebook size={14} />
-            <span>My Notebook</span>
-          </button>
-
-          <button
-            onClick={() => setWorkspaceView(workspaceView === 'vault' ? 'chat' : 'vault')}
-            className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-xs font-bold border transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer shadow-xs ${
-              workspaceView === 'vault'
-                ? 'bg-amber-50/60 dark:bg-[#dfc380]/10 border-[#f57c00] dark:border-[#dfc380] text-[#f57c00] dark:text-[#dfc380]'
-                : 'border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 hover:border-[#f57c00] dark:hover:border-[#dfc380]'
-            }`}
-            title="Manage Custom Knowledge Bases"
-          >
-            {workspaceView === 'vault' ? <FolderOpen size={14} /> : <Folder size={14} />}
-            <span>My Custom Vaults</span>
+            <span>{primaryLabel}</span>
           </button>
         </div>
 
-        {/* Scrollable Threads List */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1">
-          {/* Pinned Threads */}
-          {threads.some((t) => t.is_pinned) && (
-            <div className="mb-4">
-              <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 flex items-center gap-1.5 select-none">
-                <Pin size={10} className="text-amber-500 fill-amber-500" />
-                <span>Pinned Conversations</span>
-              </div>
-              <div className="space-y-1">
-                {threads
-                  .filter((t) => t.is_pinned)
-                  .map((t) => renderThreadItem(t))}
-              </div>
-            </div>
-          )}
-
-          {/* Regular Threads */}
-          <div>
-            <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 select-none">
-              Recent Research Logs
-            </div>
-            <div className="space-y-1">
-              {threads
-                .filter((t) => !t.is_pinned)
-                .map((t) => renderThreadItem(t))}
-            </div>
-          </div>
+        {/* Scrollable Container-Specific Items */}
+        <div className="flex-1 overflow-y-auto">
+          {body}
         </div>
 
-        {/* Workspace Theme Toggle Footer */}
+        {/* Shared Theme Footer */}
         <div className="p-3.5 border-t border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#0d0d0d] flex items-center justify-between shrink-0 select-none">
           <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
             <Settings size={14} className="animate-spin-slow text-slate-400 dark:text-slate-500" />
@@ -3177,14 +4078,12 @@ export default function VidhaanAIWorkspace() {
           </button>
         </div>
 
-        {/* User Profile & Logout section at bottom of sidebar */}
+        {/* Shared User Profile, Admin & Logout Footer */}
         {user && (
           <div className="p-3.5 border-t border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#0d0d0d] flex items-center justify-between select-none shrink-0">
-            <div 
-              onClick={() => setWorkspaceView(workspaceView === 'profile' ? 'chat' : 'profile')}
-              className={`flex items-center gap-2.5 min-w-0 cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a1a1a] p-1.5 rounded-xl transition-all mr-1 flex-1 select-none ${
-                workspaceView === 'profile' ? 'bg-[#0f2942]/10 dark:bg-[#dfc380]/10' : ''
-              }`}
+            <div
+              onClick={() => setWorkspaceView('profile')}
+              className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a1a1a] p-1.5 rounded-xl transition-all mr-1 flex-1 select-none"
               title="View Profile & Account Settings"
             >
               <div className="bg-[#0f2942]/10 dark:bg-[#dfc380]/10 text-[#0f2942] dark:text-[#dfc380] p-1.5 rounded-full shrink-0 flex items-center justify-center">
@@ -3192,7 +4091,7 @@ export default function VidhaanAIWorkspace() {
               </div>
               <div className="flex flex-col text-left min-w-0">
                 <span className="text-[8px] text-slate-400 dark:text-slate-500 font-mono uppercase font-bold tracking-wider leading-none">
-                  {workspaceView === 'profile' ? 'settings' : 'profile'}
+                  profile
                 </span>
                 <span className="text-xs font-bold text-[#0f2942] dark:text-slate-300 truncate font-mono mt-0.5 max-w-[90px]" title={user.email}>
                   {user.email}
@@ -3200,13 +4099,10 @@ export default function VidhaanAIWorkspace() {
               </div>
             </div>
 
-            {/* Admin Dashboard entry (admins only) */}
             {(user?.role === 'admin' || user?.is_admin) && (
               <div
                 onClick={() => setWorkspaceView('admin')}
-                className={`flex items-center gap-2.5 min-w-0 cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a1a1a] p-1.5 rounded-xl transition-all mr-1 flex-1 select-none ${
-                  workspaceView === 'admin' ? 'bg-[#0f2942]/10 dark:bg-[#dfc380]/10' : ''
-                }`}
+                className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a1a1a] p-1.5 rounded-xl transition-all mr-1 flex-1 select-none"
                 title="Admin Workbench"
               >
                 <Shield size={13} className="stroke-[2.5] shrink-0" />
@@ -3230,66 +4126,799 @@ export default function VidhaanAIWorkspace() {
             </button>
           </div>
         )}
+      </aside>
 
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-25 md:hidden animate-fade-in"
+          onClick={onClose}
+        />
+      )}
+    </>
+  );
 
+  /**
+   * Shared right-pane header for Chat, Custom Knowledge Vaults, and Research Canvas.
+   * Shows expand sidebar toggle (when collapsed), Back-to-Home arrow, container context on left,
+   * and container-specific actions on right — never duplicating the Vidhaan AI brand header on the right.
+   */
+  const renderWorkspaceRightHeader = ({
+    isSidebarOpen,
+    onExpandSidebar,
+    leftContent,
+    rightContent,
+  }: {
+    isSidebarOpen: boolean;
+    onExpandSidebar: () => void;
+    leftContent: React.ReactNode;
+    rightContent?: React.ReactNode;
+  }) => (
+    <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-4 md:px-6 flex items-center justify-between gap-3 bg-white dark:bg-[#1a1a1a] shrink-0">
+      <div className="flex items-center gap-2.5 min-w-0">
+        {!isSidebarOpen && (
+          <button
+            onClick={onExpandSidebar}
+            className="p-2 hover:bg-slate-100 dark:hover:bg-[#2c2c2c] rounded-lg text-slate-600 dark:text-slate-400 transition-colors cursor-pointer shrink-0"
+            title="Expand sidebar"
+          >
+            <PanelLeft size={18} />
+          </button>
+        )}
+        <button
+          onClick={() => setWorkspaceView('dashboard')}
+          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#2c2c2c] dark:hover:bg-[#3c3c3c] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+          title="Back to Home"
+        >
+          <ArrowLeft size={16} />
+        </button>
+        <div className="min-w-0 flex items-center gap-2">{leftContent}</div>
       </div>
 
-      {/* Mobile Sidebar Backdrop Overlay */}
-      {sidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-25 md:hidden animate-fade-in"
-          onClick={() => setSidebarOpen(false)}
-        />
+      {rightContent && (
+        <div className="flex items-center gap-2 shrink-0">{rightContent}</div>
+      )}
+    </header>
+  );
+
+  const renderDashboardView = () => {
+    return (
+      <div className="flex-1 flex flex-col h-full bg-[#fdfbf7] dark:bg-[#121212] overflow-y-auto select-text">
+        <PWAInstallBanner />
+        {/* Top Navigation Bar */}
+        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
+          {renderBrandHomeButton('md')}
+
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#121212] dark:hover:bg-[#2c2c2c] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#2c2c2c] cursor-pointer"
+              title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {darkMode ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} />}
+            </button>
+            {(user?.is_admin || user?.role === 'admin') && (
+              <button
+                onClick={() => setWorkspaceView('admin')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] text-xs font-bold text-[#f57c00] dark:text-[#dfc380] hover:bg-amber-500/10 cursor-pointer"
+              >
+                <Shield size={13} />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
+            <button
+              onClick={() => setWorkspaceView('profile')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#f57c00] cursor-pointer"
+            >
+              <User size={13} />
+              <span className="hidden sm:inline truncate max-w-[140px]">{user?.email}</span>
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 cursor-pointer"
+              title="Logout"
+            >
+              <LogOut size={13} />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Main Home Workspace */}
+        <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
+          {/* Quick Start Strip */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 lg:p-6 shadow-2xs">
+            <div>
+              <h2 className="text-xl font-bold text-[#0f2942] dark:text-[#dfc380]">
+                Home
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Create a new chat, custom vault, or Research Canvas — or manage existing workspaces below.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                onClick={() => user && createThread(user.id, '')}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f2942] hover:bg-[#1a365d] dark:bg-[#dfc380] dark:text-slate-900 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
+              >
+                <Plus size={14} />
+                <span>New Chat</span>
+              </button>
+              <button
+                onClick={() => {
+                  setShowNewVaultForm(true);
+                  setWorkspaceView('vault');
+                }}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
+              >
+                <Plus size={14} className="text-[#f57c00]" />
+                <span>New Vault</span>
+              </button>
+              <button
+                onClick={() => setShowNewCanvasForm(!showNewCanvasForm)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
+              >
+                <Plus size={14} className="text-[#f57c00]" />
+                <span>New Research Canvas</span>
+              </button>
+              <button
+                onClick={() => setWorkspaceView('archive')}
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
+                title="Open Archive (Archived Chats, Vaults & Research Canvas)"
+              >
+                <Archive size={14} className="text-[#f57c00]" />
+                <span>Archive</span>
+              </button>
+            </div>
+          </div>
+
+          {showNewCanvasForm && (
+            <form onSubmit={handleCreateCanvas} className="p-4 rounded-2xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] flex flex-wrap items-center gap-2.5 shadow-2xs">
+              <Notebook size={15} className="text-[#f57c00] shrink-0" />
+              <input
+                autoFocus
+                type="text"
+                required
+                value={newCanvasTitle}
+                onChange={(e) => setNewCanvasTitle(e.target.value)}
+                placeholder="Enter Research Canvas title..."
+                className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-xs"
+              />
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[#0f2942] dark:bg-[#dfc380] dark:text-slate-900 text-white text-xs font-bold cursor-pointer">
+                Create &amp; Open
+              </button>
+              <button type="button" onClick={() => setShowNewCanvasForm(false)} className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-[#2c2c2c] text-xs cursor-pointer">
+                Cancel
+              </button>
+            </form>
+          )}
+
+          {/* Three Independent Pillars Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6 items-start" onClick={() => homeMenuKey && setHomeMenuKey(null)}>
+            {/* 1. CHATS */}
+            <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2c2c2c] pb-3">
+                <div className="flex items-center gap-2">
+                  <MessageSquare size={15} className="text-[#f57c00]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380]">
+                    Recent Chats ({threads.length})
+                  </h3>
+                </div>
+                <button
+                  onClick={() => {
+                    if (threads.length > 0 && !activeThreadId) {
+                      setActiveThreadId(threads[0].id);
+                    }
+                    setWorkspaceView('chat');
+                  }}
+                  className="text-[11px] font-bold text-[#f57c00] hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  <span>Manage</span>
+                  <ArrowRight size={11} />
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {threads.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    No conversations yet. Click &quot;New Chat&quot; to begin.
+                  </p>
+                ) : (
+                  threads.slice(0, 12).map((t) => {
+                    const menuId = `thread-${t.id}`;
+                    const isRenaming = renamingItem?.kind === 'thread' && renamingItem.id === t.id;
+                    return (
+                      <div key={t.id} className="relative rounded-xl border border-slate-150 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] transition-colors flex items-center justify-between gap-2 p-2.5 group">
+                        {isRenaming ? (
+                          <form onSubmit={handleRenameSubmit} className="flex-1 flex items-center gap-1.5">
+                            <input
+                              autoFocus
+                              type="text"
+                              value={renamingItem.value}
+                              onChange={(e) => setRenamingItem({ ...renamingItem, value: e.target.value })}
+                              className="flex-1 min-w-0 px-2 py-1 rounded border border-[#f57c00] bg-white dark:bg-[#1a1a1a] text-xs"
+                            />
+                            <button type="submit" className="px-2 py-1 rounded bg-[#f57c00] text-white text-[10px] font-bold cursor-pointer">Save</button>
+                            <button type="button" onClick={() => setRenamingItem(null)} className="px-2 py-1 rounded bg-slate-200 dark:bg-[#2c2c2c] text-[10px] cursor-pointer">✕</button>
+                          </form>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setActiveThreadId(t.id);
+                                setWorkspaceView('chat');
+                              }}
+                              className="flex-1 min-w-0 text-left cursor-pointer"
+                            >
+                              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-[#f57c00]">
+                                {t.is_pinned && <Pin size={10} className="inline mr-1 text-amber-500 fill-amber-500" />}
+                                {t.title || 'Untitled Research'}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                {new Date(t.created_at).toLocaleDateString()}
+                              </div>
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setHomeMenuKey(homeMenuKey === menuId ? null : menuId);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f2942] dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#2c2c2c] cursor-pointer shrink-0"
+                              title="Actions"
+                            >
+                              <MoreVertical size={14} />
+                            </button>
+                          </>
+                        )}
+
+                        {homeMenuKey === menuId && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-2 top-10 z-40 w-40 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] shadow-xl py-1 text-xs"
+                          >
+                            <button
+                              onClick={() => {
+                                setHomeMenuKey(null);
+                                setRenamingItem({ kind: 'thread', id: t.id, value: t.title || '' });
+                              }}
+                              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-[#2c2c2c] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Pencil size={12} />
+                              <span>Rename</span>
+                            </button>
+                            <button
+                              onClick={() => handleToggleArchive('thread', t.id)}
+                              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-[#2c2c2c] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Archive size={12} />
+                              <span>Move to Archive</span>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteHomeItem('thread', t.id)}
+                              className="w-full px-3 py-1.5 text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center gap-2 cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+
+            {/* 2. CUSTOM VAULTS */}
+            <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2c2c2c] pb-3">
+                <div className="flex items-center gap-2">
+                  <FolderOpen size={15} className="text-[#f57c00]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380]">
+                    Custom Vaults ({kbs.length})
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setWorkspaceView('vault')}
+                  className="text-[11px] font-bold text-[#f57c00] hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  <span>Manage</span>
+                  <ArrowRight size={11} />
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {kbs.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    No knowledge vaults yet. Upload PDFs, DOCX, or TXT files to query them in chat.
+                  </p>
+                ) : (
+                  kbs.map((kb) => {
+                    const menuId = `vault-${kb.id}`;
+                    const isRenaming = renamingItem?.kind === 'vault' && renamingItem.id === kb.id;
+                    return (
+                      <div key={kb.id} className="relative rounded-xl border border-slate-150 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] transition-colors flex items-center justify-between gap-2 p-2.5 group">
+                        {isRenaming ? (
+                          <form onSubmit={handleRenameSubmit} className="flex-1 flex items-center gap-1.5">
+                            <input
+                              autoFocus
+                              type="text"
+                              value={renamingItem.value}
+                              onChange={(e) => setRenamingItem({ ...renamingItem, value: e.target.value })}
+                              className="flex-1 min-w-0 px-2 py-1 rounded border border-[#f57c00] bg-white dark:bg-[#1a1a1a] text-xs"
+                            />
+                            <button type="submit" className="px-2 py-1 rounded bg-[#f57c00] text-white text-[10px] font-bold cursor-pointer">Save</button>
+                            <button type="button" onClick={() => setRenamingItem(null)} className="px-2 py-1 rounded bg-slate-200 dark:bg-[#2c2c2c] text-[10px] cursor-pointer">✕</button>
+                          </form>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setActiveKbId(kb.id);
+                                setWorkspaceView('vault');
+                              }}
+                              className="flex-1 min-w-0 text-left cursor-pointer"
+                            >
+                              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-[#f57c00]">
+                                {kb.name}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-2">
+                                <span>{kb.documents?.length || 0} file(s)</span>
+                                <span className={kb.status === 'ready' ? 'text-emerald-600' : 'text-amber-500'}>
+                                  • {kb.status}
+                                </span>
+                              </div>
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setHomeMenuKey(homeMenuKey === menuId ? null : menuId);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f2942] dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#2c2c2c] cursor-pointer shrink-0"
+                              title="Actions"
+                            >
+                              <MoreVertical size={14} />
+                            </button>
+                          </>
+                        )}
+
+                        {homeMenuKey === menuId && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-2 top-10 z-40 w-40 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] shadow-xl py-1 text-xs"
+                          >
+                            <button
+                              onClick={() => {
+                                setHomeMenuKey(null);
+                                setRenamingItem({ kind: 'vault', id: kb.id, value: kb.name || '' });
+                              }}
+                              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-[#2c2c2c] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Pencil size={12} />
+                              <span>Rename</span>
+                            </button>
+                            <button
+                              onClick={() => handleToggleArchive('vault', kb.id)}
+                              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-[#2c2c2c] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Archive size={12} />
+                              <span>Move to Archive</span>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteHomeItem('vault', kb.id)}
+                              className="w-full px-3 py-1.5 text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center gap-2 cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+
+            {/* 3. RESEARCH CANVAS */}
+            <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2c2c2c] pb-3">
+                <div className="flex items-center gap-2">
+                  <Notebook size={15} className="text-[#f57c00]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380]">
+                    Research Canvas ({canvases.length})
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setWorkspaceView('notebook')}
+                  className="text-[11px] font-bold text-[#f57c00] hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  <span>Manage</span>
+                  <ArrowRight size={11} />
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {canvases.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    Create a Research Canvas to collect pinned chat responses, citations, and notes for each case or topic.
+                  </p>
+                ) : (
+                  canvases.map((cv) => {
+                    const menuId = `canvas-${cv.id}`;
+                    const isRenaming = renamingItem?.kind === 'canvas' && renamingItem.id === cv.id;
+                    return (
+                      <div key={cv.id} className="relative rounded-xl border border-slate-150 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] transition-colors flex items-center justify-between gap-2 p-2.5 group">
+                        {isRenaming ? (
+                          <form onSubmit={handleRenameSubmit} className="flex-1 flex items-center gap-1.5">
+                            <input
+                              autoFocus
+                              type="text"
+                              value={renamingItem.value}
+                              onChange={(e) => setRenamingItem({ ...renamingItem, value: e.target.value })}
+                              className="flex-1 min-w-0 px-2 py-1 rounded border border-[#f57c00] bg-white dark:bg-[#1a1a1a] text-xs"
+                            />
+                            <button type="submit" className="px-2 py-1 rounded bg-[#f57c00] text-white text-[10px] font-bold cursor-pointer">Save</button>
+                            <button type="button" onClick={() => setRenamingItem(null)} className="px-2 py-1 rounded bg-slate-200 dark:bg-[#2c2c2c] text-[10px] cursor-pointer">✕</button>
+                          </form>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                handleSelectCanvas(cv.id);
+                                setWorkspaceView('notebook');
+                              }}
+                              className="flex-1 min-w-0 text-left cursor-pointer"
+                            >
+                              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-[#f57c00]">
+                                {cv.title}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-2">
+                                <span>{cv.clip_count} clip(s)</span>
+                                <span>• {new Date(cv.updated_at).toLocaleDateString()}</span>
+                              </div>
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setHomeMenuKey(homeMenuKey === menuId ? null : menuId);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f2942] dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#2c2c2c] cursor-pointer shrink-0"
+                              title="Actions"
+                            >
+                              <MoreVertical size={14} />
+                            </button>
+                          </>
+                        )}
+
+                        {homeMenuKey === menuId && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-2 top-10 z-40 w-40 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] shadow-xl py-1 text-xs"
+                          >
+                            <button
+                              onClick={() => {
+                                setHomeMenuKey(null);
+                                setRenamingItem({ kind: 'canvas', id: cv.id, value: cv.title || '' });
+                              }}
+                              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-[#2c2c2c] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Pencil size={12} />
+                              <span>Rename</span>
+                            </button>
+                            <button
+                              onClick={() => handleToggleArchive('canvas', cv.id)}
+                              className="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-[#2c2c2c] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Archive size={12} />
+                              <span>Move to Archive</span>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteHomeItem('canvas', cv.id)}
+                              className="w-full px-3 py-1.5 text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center gap-2 cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    );
+  };
+
+  const renderArchiveView = () => {
+    const totalArchived =
+      archivedData.threads.length + archivedData.vaults.length + archivedData.canvases.length;
+
+    return (
+      <div className="flex-1 flex flex-col h-full bg-[#fdfbf7] dark:bg-[#121212] overflow-y-auto select-text">
+        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-4 md:px-6 flex items-center justify-between gap-3 bg-white dark:bg-[#1a1a1a] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            {renderBrandHomeButton('sm')}
+            <span className="text-slate-300 dark:text-[#2c2c2c] hidden sm:inline">|</span>
+            <button
+              onClick={() => setWorkspaceView('dashboard')}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#2c2c2c] dark:hover:bg-[#3c3c3c] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+              title="Back to Home"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] flex items-center gap-2 truncate">
+                <Archive size={15} className="text-[#f57c00] shrink-0" />
+                <span>Archive ({totalArchived})</span>
+              </h2>
+              <p className="text-[10px] text-slate-400 font-mono truncate hidden sm:block">
+                Archived Chats, Custom Vaults &amp; Research Canvas • Auto-deleted after 30 days
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs font-bold shrink-0">
+            {([
+              { id: 'all', label: 'All' },
+              { id: 'threads', label: `Chats (${archivedData.threads.length})` },
+              { id: 'vaults', label: `Vaults (${archivedData.vaults.length})` },
+              { id: 'canvases', label: `Research Canvas (${archivedData.canvases.length})` },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setArchiveTab(tab.id)}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                  archiveTab === tab.id
+                    ? 'bg-[#0f2942] text-white dark:bg-[#dfc380] dark:text-slate-900'
+                    : 'bg-slate-100 dark:bg-[#121212] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-[#2c2c2c]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        <main className="max-w-5xl w-full mx-auto px-6 py-8 space-y-6">
+          {totalArchived === 0 ? (
+            <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-12 text-center text-xs text-slate-400">
+              Archive is empty. Use the three-dot menu on any item in Home to move it here.
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {(archiveTab === 'all' || archiveTab === 'threads') && archivedData.threads.length > 0 && (
+                <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380] flex items-center gap-2">
+                    <MessageSquare size={14} className="text-[#f57c00]" />
+                    <span>Archived Chats</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {archivedData.threads.map((t) => (
+                      <div key={t.id} className="p-3 rounded-xl border border-slate-150 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{t.title || 'Untitled Research'}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{new Date(t.created_at).toLocaleDateString()} • Auto-deletes in {t.days_remaining ?? 30}d</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => handleToggleArchive('thread', t.id)}
+                            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-bold hover:border-[#f57c00] flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw size={11} />
+                            <span>Restore</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteHomeItem('thread', t.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 cursor-pointer"
+                            title="Delete permanently"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {(archiveTab === 'all' || archiveTab === 'vaults') && archivedData.vaults.length > 0 && (
+                <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380] flex items-center gap-2">
+                    <FolderOpen size={14} className="text-[#f57c00]" />
+                    <span>Archived Custom Vaults</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {archivedData.vaults.map((v) => (
+                      <div key={v.id} className="p-3 rounded-xl border border-slate-150 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{v.name}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{v.documents_count || 0} file(s) • {v.status} • Auto-deletes in {v.days_remaining ?? 30}d</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => handleToggleArchive('vault', v.id)}
+                            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-bold hover:border-[#f57c00] flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw size={11} />
+                            <span>Restore</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteHomeItem('vault', v.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 cursor-pointer"
+                            title="Delete permanently"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {(archiveTab === 'all' || archiveTab === 'canvases') && archivedData.canvases.length > 0 && (
+                <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0f2942] dark:text-[#dfc380] flex items-center gap-2">
+                    <Notebook size={14} className="text-[#f57c00]" />
+                    <span>Archived Research Canvas</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {archivedData.canvases.map((cv) => (
+                      <div key={cv.id} className="p-3 rounded-xl border border-slate-150 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{cv.title}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{cv.clip_count} clip(s) • Auto-deletes in {cv.days_remaining ?? 30}d</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => handleToggleArchive('canvas', cv.id)}
+                            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-bold hover:border-[#f57c00] flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw size={11} />
+                            <span>Restore</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteHomeItem('canvas', cv.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 cursor-pointer"
+                            title="Delete permanently"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  };
+
+  // --- RENDER DUAL PERSISTENT WORKSPACE ---
+  const activeChat = threads.find((t) => t.id === activeThreadId);
+
+  return (
+    <div className={`workspace-shell flex flex-row h-screen w-screen overflow-hidden bg-[#fdfbf7] dark:bg-[#121212] text-slate-800 dark:text-slate-100 fixed inset-0 ${darkMode ? 'dark' : ''}`}>
+
+      {/* ================================================================= */}
+      {/* 1. LEFT SIDEBAR: CHAT THREADS (ONLY IN CHAT VIEW)                 */}
+      {/* ================================================================= */}
+      {workspaceView === 'chat' &&
+        renderWorkspaceSidebar({
+          isOpen: sidebarOpen,
+          onClose: () => setSidebarOpen(false),
+          primaryLabel: 'New Chat',
+          onPrimaryClick: () => user && createThread(user.id, ''),
+          body: (
+            <div className="px-2.5 py-2 space-y-1">
+              {threads.some((t) => t.is_pinned) && (
+                <div className="mb-4">
+                  <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 flex items-center gap-1.5 select-none">
+                    <Pin size={10} className="text-amber-500 fill-amber-500" />
+                    <span>Pinned Conversations</span>
+                  </div>
+                  <div className="space-y-1">
+                    {threads
+                      .filter((t) => t.is_pinned)
+                      .map((t) => renderThreadItem(t))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div className="text-[9px] uppercase text-slate-400 font-bold tracking-widest pl-3 py-1.5 font-mono shrink-0 select-none">
+                  Recent Research Logs
+                </div>
+                <div className="space-y-1">
+                  {threads
+                    .filter((t) => !t.is_pinned)
+                    .map((t) => renderThreadItem(t))}
+                </div>
+              </div>
+            </div>
+          ),
+        })}
+
+      {/* Pin Confirmation Toast */}
+      {pinToast && (
+        <div className="fixed bottom-24 right-6 z-50 px-3.5 py-2 rounded-xl bg-[#0f2942] dark:bg-[#dfc380] text-white dark:text-slate-900 text-xs font-bold shadow-lg flex items-center gap-2 animate-fade-in">
+          <Pin size={12} />
+          <span>{pinToast}</span>
+        </div>
       )}
 
       {/* ================================================================= */}
       {/* 2. CENTRAL WORKSPACE BOARD                                        */}
       {/* ================================================================= */}
-      {workspaceView === 'profile' ? (
+      {workspaceView === 'dashboard' ? (
+        renderDashboardView()
+      ) : workspaceView === 'profile' ? (
         renderProfileView()
       ) : workspaceView === 'vault' ? (
         renderVaultView()
       ) : workspaceView === 'notebook' ? (
         renderNotebookView()
+      ) : workspaceView === 'archive' ? (
+        renderArchiveView()
       ) : workspaceView === 'admin' ? (
         <AdminDashboard
           user={user}
-          onBack={() => setWorkspaceView('chat')}
+          onBack={() => setWorkspaceView('dashboard')}
           apiBaseUrl={API_BASE_URL}
+          brandSlot={renderBrandHomeButton('sm')}
         />
       ) : (
-        <div className="flex-1 flex flex-col h-full relative z-10 overflow-hidden bg-[#fdfbf7] dark:bg-[#121212]">
+        <div className="flex-1 flex h-full relative z-10 overflow-hidden bg-[#fdfbf7] dark:bg-[#121212]">
+        <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
         <PWAInstallBanner />
-        
-        {/* Navy Blue Controls Ribbon */}
-        <header className="h-16 border-b border-slate-200 dark:border-[#2c2c2c] px-6 flex items-center justify-between bg-white dark:bg-[#1a1a1a] shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-[#2c2c2c] rounded-lg text-slate-600 dark:text-slate-400 transition-colors cursor-pointer"
-              title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-            >
-              {sidebarOpen ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
-            </button>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] truncate font-sans">
-                {activeChat ? activeChat.title : 'Research Log'}
-              </h2>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-4">
-            {/* Spacious Right Header */}
-            <button
-              onClick={() => (window as any).triggerPWAInstall?.()}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] hover:border-slate-850 dark:hover:border-slate-400 text-slate-650 dark:text-slate-350 hover:text-slate-900 rounded-lg transition-colors cursor-pointer text-xs font-bold shrink-0"
-              title="Install Vidhaan AI App"
-            >
-              <Download size={14} />
-              <span className="hidden sm:inline">Install App</span>
-            </button>
-          </div>
-        </header>
+        {/* Chat Header */}
+        {renderWorkspaceRightHeader({
+          isSidebarOpen: sidebarOpen,
+          onExpandSidebar: () => setSidebarOpen(true),
+          leftContent: (
+            <h2 className="text-sm font-bold text-[#0f2942] dark:text-[#dfc380] truncate font-sans">
+              {activeChat ? (activeChat.title || 'New Chat') : 'New Chat'}
+            </h2>
+          ),
+          rightContent: (
+            <>
+              <button
+                onClick={() => setCanvasPanelOpen(!canvasPanelOpen)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                  canvasPanelOpen
+                    ? 'bg-[#f57c00] border-[#f57c00] text-white'
+                    : 'border-slate-200 dark:border-[#2c2c2c] text-slate-700 dark:text-slate-300 hover:border-[#f57c00]'
+                }`}
+                title="Open Research Canvas side-by-side while chatting"
+              >
+                <Notebook size={13} />
+                <span className="hidden sm:inline">Research Canvas</span>
+                {canvasClips.length > 0 && (
+                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${canvasPanelOpen ? 'bg-white/20 text-white' : 'bg-amber-500/15 text-[#f57c00]'}`}>
+                    {canvasClips.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => (window as any).triggerPWAInstall?.()}
+                className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-[#2c2c2c] hover:border-slate-850 dark:hover:border-slate-400 text-slate-650 dark:text-slate-350 hover:text-slate-900 rounded-lg transition-colors cursor-pointer text-xs font-bold shrink-0"
+                title="Install Vidhaan AI App"
+              >
+                <Download size={14} />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            </>
+          ),
+        })}
 
         {/* Primary Research Bubble Log */}
         <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 scroll-smooth">
@@ -3382,34 +5011,97 @@ export default function VidhaanAIWorkspace() {
                               <Sparkles size={11} className="text-[#f57c00]" />
                               <span className="text-[#0f2942] dark:text-[#dfc380]">VIDHAAN AI RESPONSE</span>
                               <span className={`px-1.5 py-0.5 rounded text-[8px] tracking-normal font-sans uppercase font-bold shrink-0 ${
-                                msg.sources && msg.sources.length > 0
+                                msg.searchMeta?.grounding_mode === 'strict_rag' || msg.searchMeta?.grounding_mode === 'vault_and_rag' || msg.searchMeta?.grounding_mode === 'vault_only' || (msg.sources && msg.sources.length > 0)
                                   ? 'bg-[#f57c00]/15 text-[#f57c00]' 
                                   : 'bg-slate-100 dark:bg-[#1a1a1a] text-slate-500 dark:text-slate-400'
-                              }`}>
-                                {msg.sources && msg.sources.length > 0 ? 'Statutory RAG' : 'Direct LLM'}
+                              }`} title={msg.searchMeta?.grounding_reason || ''}>
+                                {msg.searchMeta?.grounding_mode === 'vault_and_rag'
+                                  ? 'Verified Vault + RAG'
+                                  : msg.searchMeta?.grounding_mode === 'vault_only'
+                                    ? 'Verified Vault'
+                                    : msg.searchMeta?.grounding_mode === 'strict_rag' || (msg.sources && msg.sources.length > 0)
+                                      ? 'Verified RAG'
+                                      : 'LLM Fallback'}
                               </span>
                             </>
                           )}
                         </div>
                         
-                        {/* Copy Button */}
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(msg.content);
-                            handleCopyMessage(index);
-                          }}
-                          className="hover:text-[#f57c00] transition-colors p-0.5 rounded cursor-pointer flex items-center gap-1.5 select-none text-slate-400"
-                          title="Copy message content"
-                        >
-                          {copiedMessageIndex === index ? (
-                            <>
-                              <Check size={11} className="text-emerald-600 stroke-[2.5]" />
-                              <span className="text-emerald-600 font-mono text-[9px] lowercase font-normal">copied!</span>
-                            </>
-                          ) : (
-                            <Copy size={11} className="stroke-[2]" />
+                        {/* Message Actions: Pin to Any Research Canvas + Copy */}
+                        <div className="flex items-center gap-2 relative">
+                          {!isUser && msg.content && (
+                            <div className="relative">
+                              <button
+                                onClick={() => {
+                                  const pickerId = `msg-${index}`;
+                                  setPinPickerKey(pinPickerKey === pickerId ? null : pickerId);
+                                }}
+                                className={`hover:text-[#f57c00] transition-colors px-1.5 py-0.5 rounded cursor-pointer flex items-center gap-1 select-none text-[10px] font-mono ${
+                                  pinnedMessageIndices.has(index) ? 'text-amber-500 font-bold' : 'text-slate-400'
+                                }`}
+                                title="Pin this response to any Research Canvas"
+                              >
+                                <Pin size={10} className={pinnedMessageIndices.has(index) ? 'fill-amber-500 stroke-[2]' : 'stroke-[2]'} />
+                                <span>{pinnedMessageIndices.has(index) ? 'Pinned' : 'Pin'}</span>
+                              </button>
+
+                              {pinPickerKey === `msg-${index}` && (
+                                <div className="absolute right-0 top-6 z-40 w-60 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] shadow-xl p-2 space-y-1.5 text-left">
+                                  <div className="flex items-center justify-between px-1.5 py-1 border-b border-slate-100 dark:border-[#2c2c2c]">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+                                      Pin to Canvas
+                                    </span>
+                                    <button onClick={() => setPinPickerKey(null)} className="text-slate-400 hover:text-slate-700 text-xs cursor-pointer">✕</button>
+                                  </div>
+                                  <div className="max-h-40 overflow-y-auto space-y-1">
+                                    {canvases.map((cv) => (
+                                      <button
+                                        key={cv.id}
+                                        onClick={() => handlePinMessageToCanvas(index, msg, cv.id)}
+                                        className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-500/10 hover:text-[#f57c00] flex items-center justify-between cursor-pointer"
+                                      >
+                                        <span className="truncate">{cv.title}</span>
+                                        <span className="text-[9px] text-slate-400 font-mono ml-1 shrink-0">{cv.clip_count}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <div className="pt-1 border-t border-slate-100 dark:border-[#2c2c2c] flex items-center gap-1">
+                                    <input
+                                      type="text"
+                                      value={quickCanvasTitle}
+                                      onChange={(e) => setQuickCanvasTitle(e.target.value)}
+                                      placeholder="New canvas name..."
+                                      className="flex-1 min-w-0 px-2 py-1 rounded border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-[11px]"
+                                    />
+                                    <button
+                                      onClick={() => handleQuickCreateAndPin((newId) => handlePinMessageToCanvas(index, msg, newId))}
+                                      className="px-2 py-1 rounded bg-[#f57c00] text-white text-[10px] font-bold cursor-pointer shrink-0"
+                                    >
+                                      + Add
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           )}
-                        </button>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(msg.content);
+                              handleCopyMessage(index);
+                            }}
+                            className="hover:text-[#f57c00] transition-colors p-0.5 rounded cursor-pointer flex items-center gap-1.5 select-none text-slate-400"
+                            title="Copy message content"
+                          >
+                            {copiedMessageIndex === index ? (
+                              <>
+                                <Check size={11} className="text-emerald-600 stroke-[2.5]" />
+                                <span className="text-emerald-600 font-mono text-[9px] lowercase font-normal">copied!</span>
+                              </>
+                            ) : (
+                              <Copy size={11} className="stroke-[2]" />
+                            )}
+                          </button>
+                        </div>
                       </div>
 
                       {/* Collapsible 'Thinking' & RAG Context Dropdown */}
@@ -3553,28 +5245,69 @@ export default function VidhaanAIWorkspace() {
                               const citationKey = `${src.act_title}-${src.section_title}-${snippet}`;
                               const isPinned = pinnedCitationIds.has(citationKey);
                               
+                              const srcPickerId = `src-${index}-${sIdx}`;
                               return (
-                                <div key={sIdx} className="flex items-center bg-[#fdfbf7] dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-lg shadow-2xs overflow-hidden">
-                                  <button
-                                    onClick={() => handleSourceClick(src)}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#0f2942] dark:text-slate-200 hover:text-[#f57c00] font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-[#1a1a1a] border-r border-slate-200 dark:border-[#2c2c2c] transition-all"
-                                    title="View statute details"
-                                  >
-                                    <BookOpen size={11} className="text-[#f57c00] shrink-0" />
-                                    <span className="font-bold text-slate-800 dark:text-slate-200 hover:text-[#f57c00] transition-colors">{filename.replace(/\.pdf$/i, '')}</span>
-                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono font-medium shrink-0">({src.section_title || 'Section'})</span>
-                                    <ExternalLink size={9} className="opacity-65 shrink-0" />
-                                  </button>
-                                  <button
-                                    onClick={() => handlePinCitation(src)}
-                                    className={`px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-[#1a1a1a] cursor-pointer transition-all flex items-center gap-1 text-[10px] font-bold ${
-                                      isPinned ? 'text-amber-500 hover:text-amber-600' : 'text-slate-400 hover:text-slate-650'
-                                    }`}
-                                    title={isPinned ? "Unpin citation from My Notebook" : "Pin citation to My Notebook"}
-                                  >
-                                    <Pin size={10} className={isPinned ? 'fill-amber-500 stroke-[2]' : 'stroke-[2]'} />
-                                    <span>{isPinned ? 'Pinned' : 'Pin'}</span>
-                                  </button>
+                                <div key={sIdx} className="relative">
+                                  <div className="flex items-center bg-[#fdfbf7] dark:bg-[#121212] border border-slate-200 dark:border-[#2c2c2c] rounded-lg shadow-2xs overflow-hidden">
+                                    <button
+                                      onClick={() => handleSourceClick(src)}
+                                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#0f2942] dark:text-slate-200 hover:text-[#f57c00] font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-[#1a1a1a] border-r border-slate-200 dark:border-[#2c2c2c] transition-all"
+                                      title="View statute details"
+                                    >
+                                      <BookOpen size={11} className="text-[#f57c00] shrink-0" />
+                                      <span className="font-bold text-slate-800 dark:text-slate-200 hover:text-[#f57c00] transition-colors">{filename.replace(/\.pdf$/i, '')}</span>
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono font-medium shrink-0">({src.section_title || 'Section'})</span>
+                                      <ExternalLink size={9} className="opacity-65 shrink-0" />
+                                    </button>
+                                    <button
+                                      onClick={() => setPinPickerKey(pinPickerKey === srcPickerId ? null : srcPickerId)}
+                                      className={`px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-[#1a1a1a] cursor-pointer transition-all flex items-center gap-1 text-[10px] font-bold ${
+                                        isPinned ? 'text-amber-500 hover:text-amber-600' : 'text-slate-400 hover:text-slate-650'
+                                      }`}
+                                      title="Pin citation to any Research Canvas"
+                                    >
+                                      <Pin size={10} className={isPinned ? 'fill-amber-500 stroke-[2]' : 'stroke-[2]'} />
+                                      <span>{isPinned ? 'Pinned' : 'Pin'}</span>
+                                    </button>
+                                  </div>
+
+                                  {pinPickerKey === srcPickerId && (
+                                    <div className="absolute left-0 top-9 z-40 w-60 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] shadow-xl p-2 space-y-1.5 text-left">
+                                      <div className="flex items-center justify-between px-1.5 py-1 border-b border-slate-100 dark:border-[#2c2c2c]">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+                                          Pin Citation to Canvas
+                                        </span>
+                                        <button onClick={() => setPinPickerKey(null)} className="text-slate-400 hover:text-slate-700 text-xs cursor-pointer">✕</button>
+                                      </div>
+                                      <div className="max-h-40 overflow-y-auto space-y-1">
+                                        {canvases.map((cv) => (
+                                          <button
+                                            key={cv.id}
+                                            onClick={() => handlePinCitationToCanvas(src, cv.id)}
+                                            className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-500/10 hover:text-[#f57c00] flex items-center justify-between cursor-pointer"
+                                          >
+                                            <span className="truncate">{cv.title}</span>
+                                            <span className="text-[9px] text-slate-400 font-mono ml-1 shrink-0">{cv.clip_count}</span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                      <div className="pt-1 border-t border-slate-100 dark:border-[#2c2c2c] flex items-center gap-1">
+                                        <input
+                                          type="text"
+                                          value={quickCanvasTitle}
+                                          onChange={(e) => setQuickCanvasTitle(e.target.value)}
+                                          placeholder="New canvas name..."
+                                          className="flex-1 min-w-0 px-2 py-1 rounded border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-[11px]"
+                                        />
+                                        <button
+                                          onClick={() => handleQuickCreateAndPin((newId) => handlePinCitationToCanvas(src, newId))}
+                                          className="px-2 py-1 rounded bg-[#f57c00] text-white text-[10px] font-bold cursor-pointer shrink-0"
+                                        >
+                                          + Add
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}
@@ -3615,7 +5348,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-[#0f2942] dark:text-[#dfc380] tracking-widest uppercase font-mono block">
-                      Vidhaan Engine ({augmentedMode ? 'Augmented RAG' : 'Direct LLM'})
+                      Vidhaan Engine ({selectedKbId !== 'none' ? 'Vault RAG' : augmentedMode ? 'Augmented RAG' : 'Direct LLM'})
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {statusMessage || 'Processing token streams...'}
@@ -3641,6 +5374,107 @@ export default function VidhaanAIWorkspace() {
           isStreaming={isStreaming}
           statusMessage={statusMessage}
         />
+        </div>
+
+        {/* Side-by-Side Research Canvas Split Pane inside Chat */}
+        {canvasPanelOpen && (
+          <aside className="fixed inset-y-0 right-0 z-35 w-[88vw] max-w-[440px] md:static md:w-[380px] lg:w-[420px] xl:w-[460px] flex flex-col border-l border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#0d0d0d] h-full shrink-0 overflow-hidden shadow-2xl md:shadow-none">
+            <div className="h-16 px-4 border-b border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <Notebook size={14} className="text-[#f57c00] shrink-0" />
+                {canvases.length > 0 ? (
+                  <select
+                    value={activeCanvasId}
+                    onChange={(e) => handleSelectCanvas(e.target.value)}
+                    className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] text-xs font-bold text-[#0f2942] dark:text-slate-200 truncate cursor-pointer"
+                  >
+                    {canvases.map((cv) => (
+                      <option key={cv.id} value={cv.id}>
+                        {cv.title}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-xs font-bold text-[#0f2942] dark:text-[#dfc380]">Research Canvas</span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => setWorkspaceView('notebook')}
+                  className="px-2 py-1 rounded border border-slate-200 dark:border-[#2c2c2c] text-[10px] font-bold hover:border-[#f57c00] cursor-pointer"
+                  title="Expand full Research Canvas"
+                >
+                  Expand
+                </button>
+                <button
+                  onClick={() => setCanvasPanelOpen(false)}
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer text-xs font-bold"
+                  title="Close side pane"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Document Editor + Pinned Clips */}
+            <div className="flex-1 flex flex-col overflow-hidden p-3 space-y-3">
+              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                <span>PINNED CLIPS ({canvasClips.length})</span>
+                <div className="flex items-center gap-2">
+                  {canvasSavingState !== 'idle' && (
+                    <span>{canvasSavingState === 'saving' ? 'Saving...' : 'Saved'}</span>
+                  )}
+                  <button onClick={handleCopyNotebookDraft} className="text-[#f57c00] hover:underline cursor-pointer font-bold">
+                    {notebookCopySuccess ? 'Copied!' : 'Copy'}
+                  </button>
+                  <button onClick={handleDownloadNotebookDraft} className="text-[#f57c00] hover:underline cursor-pointer font-bold">
+                    Export
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                {canvasClips.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-[#2c2c2c] text-center text-[11px] text-slate-400">
+                    Click <strong>Pin</strong> on any AI response or citation in the chat to add it here.
+                  </div>
+                ) : (
+                  canvasClips.map((c) => (
+                    <div key={c.id} className="p-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-white dark:bg-[#1a1a1a] space-y-1.5 text-left">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold text-[#0f2942] dark:text-[#dfc380] truncate">{c.title}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => handleInsertClipToCanvas(c)}
+                            className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-[#f57c00] font-bold cursor-pointer"
+                          >
+                            + Insert
+                          </button>
+                          <button
+                            onClick={() => handleDeleteCanvasClip(c.id)}
+                            className="text-slate-400 hover:text-red-500 cursor-pointer p-0.5"
+                          >
+                            <Trash2 size={10} />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-3 leading-snug">
+                        {c.content}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <textarea
+                value={notebookDraftContent}
+                onChange={(e) => handleCanvasContentChange(e.target.value)}
+                className="flex-1 w-full bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-xl p-3 text-xs text-slate-800 dark:text-slate-200 font-mono leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#f57c00]/40 resize-none"
+                placeholder="Write or insert pinned clips here..."
+              />
+            </div>
+          </aside>
+        )}
       </div>
       )}
 

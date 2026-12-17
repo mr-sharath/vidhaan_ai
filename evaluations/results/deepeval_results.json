@@ -1,0 +1,103 @@
+{
+  "summary": {
+    "framework": "deepeval",
+    "version": "4.3.7",
+    "judge_model": "groq:qwen/qwen3.8-27b (Q1-Q8), groq:openai/gpt-oss-20b (Q9-Q10)",
+    "num_cases": 10,
+    "faithfulness": 0.993,
+    "answer_relevancy": 0.9231,
+    "contextual_precision": 0.75,
+    "contextual_recall": 0.75,
+    "legal_citation_geval": 0.73
+  },
+  "cases": [
+    {
+      "id": "Q1_arb_s12",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 1.0,
+      "contextual_recall": 0.5,
+      "legal_citation_geval": 0.4
+    },
+    {
+      "id": "Q2_contract_s124",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 1.0,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 1.0
+    },
+    {
+      "id": "Q3_const_art14",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.86,
+      "contextual_precision": 1.0,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 1.0
+    },
+    {
+      "id": "Q4_semantic_indemnity",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 1.0,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 1.0
+    },
+    {
+      "id": "Q5_semantic_arb_appoint",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 0.5,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 1.0
+    },
+    {
+      "id": "Q6_semantic_women_children",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8,
+      "contextual_precision": 0.0,
+      "contextual_recall": 0.0,
+      "legal_citation_geval": 0.4
+    },
+    {
+      "id": "Q7_indemnity_vs_guarantee",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 0.0,
+      "contextual_recall": 0.0,
+      "legal_citation_geval": 0.0
+    },
+    {
+      "id": "Q8_arb_s34_set_aside",
+      "faithfulness": 0.93,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 1.0,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 1.0
+    },
+    {
+      "id": "Q9_tpa_s106_lease",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5714,
+      "contextual_precision": 1.0,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 0.7,
+      "reasons": {
+        "faithfulness": "The score is 1.00 because there are no contradictions and the output fully aligns with the retrieval context.",
+        "geval": "The answer matches the expected content and correctly cites Section\u202f106(1) and (2) from the Transfer of Property Act, with no extra laws mentioned. However, the citation format includes a source tag that is not present in the retrieval context, so it does not exactly match the required format."
+      }
+    },
+    {
+      "id": "Q10_limitation_s5",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "contextual_precision": 1.0,
+      "contextual_recall": 1.0,
+      "legal_citation_geval": 0.8,
+      "reasons": {
+        "faithfulness": "The score is 1.00 because there are no contradictions and the output fully aligns with the retrieval context.",
+        "geval": "The answer correctly reproduces the expected content and cites Section\u202f5 of the Limitation Act, 1963, and the Order\u202fXXI CPC exclusion, matching the retrieval context\u2019s statutory references. It does not add any extraneous laws. However, the citation formatting (uppercase and asterisks) does not exactly match the plain format used in the retrieval context, which slightly reduces alignment."
+      }
+    }
+  ]
+}

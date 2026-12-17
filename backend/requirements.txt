@@ -16,4 +16,8 @@ python-multipart>=0.0.18
 requests>=2.31.0
 google-cloud-storage>=2.14.0
 pymupdf>=1.24.0
+flashrank>=0.2.10
+tokenizers>=0.20.0,<1.0
+onnxruntime>=1.19.0
+rank-bm25>=0.2.2
 

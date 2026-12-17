@@ -46,7 +46,8 @@ def save_kb_file(kb_id: str, safe_filename: str, content: bytes) -> str:
         blob.upload_from_string(content)
         return f"{GCS_PREFIX}{bucket_name}/{blob_name}"
 
-    upload_dir = os.path.join("uploads", kb_id)
+    backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    upload_dir = os.path.join(backend_dir, "uploads", kb_id)
     os.makedirs(upload_dir, exist_ok=True)
     file_path = os.path.join(upload_dir, safe_filename)
     with open(file_path, "wb") as f:

@@ -3,6 +3,7 @@ import asyncio
 import io
 import uuid as pyuuid
 import os
+import re
 import datetime
 import jwt
 from fastapi import FastAPI, Depends, HTTPException, Body, UploadFile, File, BackgroundTasks, Request
@@ -15,11 +16,21 @@ from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 
 from app.config import settings
-from app.db import get_db, init_db, SessionLocal, User, ChatThread, ChatMessage, CustomKnowledgeBase, CustomDocument, CustomDocumentChunk
+from app.db import (
+    get_db, init_db, SessionLocal, User, ChatThread, ChatMessage,
+    CustomKnowledgeBase, CustomDocument, CustomDocumentChunk,
+    ResearchNotebook, ResearchClip, NotebookCitation
+)
 from app.search import hybrid_search_rrf
 from app.kb_helpers import process_kb_document
 from app.embeddings import get_query_embedding
 from app.storage import save_kb_file, read_kb_file_bytes, delete_kb_file
+from app.rag_guardrails import (
+    contextualize_search_query,
+    grade_retrieved_context,
+    build_grounded_system_prompt,
+    synthesize_canvas_brief,
+)
 
 # Initialize FastAPI
 # Disable auto-generated API docs in production to avoid exposing the full API surface
@@ -31,7 +42,7 @@ _openapi_url = None if _os.getenv("ENVIRONMENT", "development") == "production" 
 app = FastAPI(
     title="Vidhaan AI Backend",
     description="Asynchronous legal-tech RAG backend supporting SSE real-time streaming.",
-    version="0.1.0",
+    version="0.3.3",
     docs_url=_docs_url,
     redoc_url=_redoc_url,
     openapi_url=_openapi_url,
@@ -62,6 +73,12 @@ _RATE_LIMITS = {
 }
 _rate_store: dict = defaultdict(list)
 _user_rate_store: dict = defaultdict(list)
+
+def _safe_disposition_filename(filename: str) -> str:
+    """Sanitizes a filename for safe use inside Content-Disposition headers."""
+    cleaned = re.sub(r'[\r\n"\\]+', "_", (filename or "document").strip())
+    return cleaned[:180] or "document"
+
 
 def _rate_key(scope: str, identifier: str) -> str:
     return f"{scope}:{identifier}"
@@ -127,6 +144,8 @@ async def rate_limit_and_security_headers(request, call_next):
             if user:
                 if not _check_rate_limit(f"chat:user:{user.id}", str(user.id), user.rate_limit_rpm, 60, _user_rate_store):
                     return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({user.rate_limit_rpm}/min). Try again later."})
+                if not _check_rate_limit(f"chat:user_hr:{user.id}", str(user.id), user.rate_limit_rph, 3600, _user_rate_store):
+                    return JSONResponse(status_code=429, content={"detail": f"Hourly rate limit exceeded ({user.rate_limit_rph}/hr). Try again later."})
             else:
                 if not _check_rate_limit("chat:ip", client_ip, 5, 60, _rate_store):
                     return JSONResponse(status_code=429, content={"detail": "Too many chat requests. Try again later."})
@@ -245,6 +264,14 @@ def startup_event():
     finally:
         db.close()
 
+    purge_db = SessionLocal()
+    try:
+        purge_expired_archived_items(purge_db)
+    except Exception as e:
+        print(f"Warning: archive purge on startup skipped: {e}")
+    finally:
+        purge_db.close()
+
 class Message(BaseModel):
     role: str  # "user" or "assistant"
     content: str
@@ -271,6 +298,10 @@ class KBCreateRequest(BaseModel):
     name: str
     description: Optional[str] = None
 
+class KBUpdateRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+
 class NotebookCitationPin(BaseModel):
     act_title: str
     section_title: Optional[str] = None
@@ -280,6 +311,33 @@ class NotebookCitationPin(BaseModel):
 
 class NotebookCitationUpdate(BaseModel):
     custom_notes: Optional[str] = None
+
+class CanvasCreateRequest(BaseModel):
+    title: str
+    topic_type: str = "general"  # general | legal | news | academic
+    description: Optional[str] = None
+
+class CanvasUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    topic_type: Optional[str] = None
+    description: Optional[str] = None
+    canvas_content: Optional[str] = None
+
+class CanvasClipCreateRequest(BaseModel):
+    clip_type: str = "note"  # response | citation | note | link | vault_excerpt
+    title: str
+    content: str
+    source_meta: Optional[Dict[str, Any]] = None
+    tags: Optional[List[str]] = None
+    notes: Optional[str] = None
+
+class CanvasClipUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    notes: Optional[str] = None
+    tags: Optional[List[str]] = None
+
+class CanvasSynthesizeRequest(BaseModel):
+    instruction: str = "Synthesize a structured research brief from the pinned clips with inline references."
 
 @app.get("/api/health")
 def health_check():
@@ -579,12 +637,16 @@ def admin_stats(db: Session = Depends(get_db), admin: User = Depends(get_current
 @app.get("/api/threads")
 def list_threads(user_id: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     # Ignore user_id query param and use current_user.id for security
-    threads = db.query(ChatThread).filter(ChatThread.user_id == current_user.id).order_by(ChatThread.is_pinned.desc(), ChatThread.created_at.desc()).all()
+    threads = db.query(ChatThread).filter(
+        ChatThread.user_id == current_user.id,
+        ChatThread.is_archived == False,
+    ).order_by(ChatThread.is_pinned.desc(), ChatThread.created_at.desc()).all()
     return [
         {
             "id": str(t.id),
             "title": t.title,
             "is_pinned": t.is_pinned,
+            "is_archived": t.is_archived,
             "created_at": t.created_at.isoformat()
         }
         for t in threads
@@ -658,6 +720,12 @@ def delete_all_threads(db: Session = Depends(get_db), current_user: User = Depen
 
 @app.delete("/api/users/me")
 def delete_current_user(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # Remove any stored custom vault files from object/local storage before deleting DB records
+    user_kbs = db.query(CustomKnowledgeBase).filter(CustomKnowledgeBase.user_id == current_user.id).all()
+    for kb in user_kbs:
+        for doc in kb.documents:
+            if doc.file_path:
+                delete_kb_file(doc.file_path)
     db.delete(current_user)
     db.commit()
     return {"status": "success", "message": "User account and all associated data deleted successfully"}
@@ -699,6 +767,21 @@ def pin_thread(thread_id: str, db: Session = Depends(get_db), current_user: User
     db.commit()
     db.refresh(thread)
     return {"status": "success", "is_pinned": thread.is_pinned}
+
+@app.put("/api/threads/{thread_id}/archive")
+def toggle_archive_thread(thread_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        thread_uuid = pyuuid.UUID(thread_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid thread_id format")
+    thread = db.query(ChatThread).filter(ChatThread.id == thread_uuid, ChatThread.user_id == current_user.id).first()
+    if not thread:
+        raise HTTPException(status_code=404, detail="Thread not found or access denied")
+    thread.is_archived = not thread.is_archived
+    thread.archived_at = datetime.datetime.utcnow() if thread.is_archived else None
+    db.commit()
+    db.refresh(thread)
+    return {"status": "success", "is_archived": thread.is_archived}
 
 @app.get("/api/notebook")
 def get_notebook_citations(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -776,6 +859,378 @@ def delete_citation_pin(citation_id: str, db: Session = Depends(get_db), current
     db.delete(citation)
     db.commit()
     return {"status": "success", "message": "Citation unpinned successfully"}
+
+# =====================================================================
+# RESEARCH CANVAS WORKSPACE ENDPOINTS
+# =====================================================================
+
+def _serialize_canvas(nb: ResearchNotebook, clip_count: int = 0) -> Dict[str, Any]:
+    return {
+        "id": str(nb.id),
+        "title": nb.title,
+        "topic_type": nb.topic_type,
+        "description": nb.description,
+        "canvas_content": nb.canvas_content or "",
+        "is_archived": bool(nb.is_archived),
+        "clip_count": clip_count,
+        "created_at": nb.created_at.isoformat(),
+        "updated_at": nb.updated_at.isoformat() if nb.updated_at else nb.created_at.isoformat(),
+    }
+
+def _serialize_clip(c: ResearchClip) -> Dict[str, Any]:
+    return {
+        "id": str(c.id),
+        "notebook_id": str(c.notebook_id),
+        "clip_type": c.clip_type,
+        "title": c.title,
+        "content": c.content,
+        "source_meta": c.source_meta or {},
+        "tags": c.tags or [],
+        "notes": c.notes or "",
+        "created_at": c.created_at.isoformat(),
+    }
+
+@app.get("/api/canvases")
+def list_research_canvases(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    total_any = db.query(ResearchNotebook).filter(
+        ResearchNotebook.user_id == current_user.id
+    ).count()
+
+    # Auto-create starter canvas only when user has zero canvases (including archived)
+    if total_any == 0:
+        starter = ResearchNotebook(
+            user_id=current_user.id,
+            title="General Research Canvas",
+            topic_type="general",
+            description="Cross-thread research notes, AI findings, and verified citations.",
+            canvas_content="",
+        )
+        db.add(starter)
+        db.commit()
+        db.refresh(starter)
+
+        legacy_pins = db.query(NotebookCitation).filter(NotebookCitation.user_id == current_user.id).all()
+        for lp in legacy_pins:
+            db.add(ResearchClip(
+                notebook_id=starter.id,
+                user_id=current_user.id,
+                clip_type="citation",
+                title=f"{lp.act_title} — {lp.section_title or 'Section'}",
+                content=lp.snippet,
+                source_meta={
+                    "act_title": lp.act_title,
+                    "section_title": lp.section_title,
+                    "pdf_name": lp.pdf_name,
+                },
+                tags=["migrated"],
+                notes=lp.custom_notes or "",
+            ))
+        if legacy_pins:
+            db.commit()
+
+    notebooks = db.query(ResearchNotebook).filter(
+        ResearchNotebook.user_id == current_user.id,
+        ResearchNotebook.is_archived == False,
+    ).order_by(ResearchNotebook.updated_at.desc()).all()
+
+    result = []
+    for nb in notebooks:
+        count = db.query(ResearchClip).filter(ResearchClip.notebook_id == nb.id).count()
+        result.append(_serialize_canvas(nb, clip_count=count))
+    return result
+
+@app.post("/api/canvases")
+def create_research_canvas(payload: CanvasCreateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Canvas title is required")
+    topic_type = payload.topic_type if payload.topic_type in ("general", "legal", "news", "academic") else "general"
+    nb = ResearchNotebook(
+        user_id=current_user.id,
+        title=title[:120],
+        topic_type=topic_type,
+        description=(payload.description or "").strip() or None,
+        canvas_content="",
+    )
+    db.add(nb)
+    db.commit()
+    db.refresh(nb)
+    return _serialize_canvas(nb, clip_count=0)
+
+@app.patch("/api/canvases/{canvas_id}")
+def update_research_canvas(canvas_id: str, payload: CanvasUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid canvas_id format")
+    nb = db.query(ResearchNotebook).filter(ResearchNotebook.id == nb_uuid, ResearchNotebook.user_id == current_user.id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Research canvas not found")
+    if payload.title is not None and payload.title.strip():
+        nb.title = payload.title.strip()[:120]
+    if payload.topic_type is not None and payload.topic_type in ("general", "legal", "news", "academic"):
+        nb.topic_type = payload.topic_type
+    if payload.description is not None:
+        nb.description = payload.description.strip() or None
+    if payload.canvas_content is not None:
+        nb.canvas_content = payload.canvas_content
+    nb.updated_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(nb)
+    count = db.query(ResearchClip).filter(ResearchClip.notebook_id == nb.id).count()
+    return _serialize_canvas(nb, clip_count=count)
+
+@app.delete("/api/canvases/{canvas_id}")
+def delete_research_canvas(canvas_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid canvas_id format")
+    nb = db.query(ResearchNotebook).filter(ResearchNotebook.id == nb_uuid, ResearchNotebook.user_id == current_user.id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Research canvas not found")
+    db.delete(nb)
+    db.commit()
+    return {"status": "success"}
+
+@app.put("/api/canvases/{canvas_id}/archive")
+def toggle_archive_canvas(canvas_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid canvas_id format")
+    nb = db.query(ResearchNotebook).filter(ResearchNotebook.id == nb_uuid, ResearchNotebook.user_id == current_user.id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Research canvas not found")
+    nb.is_archived = not nb.is_archived
+    nb.archived_at = datetime.datetime.utcnow() if nb.is_archived else None
+    db.commit()
+    db.refresh(nb)
+    return {"status": "success", "is_archived": nb.is_archived}
+
+ARCHIVE_RETENTION_DAYS = 30
+
+def purge_expired_archived_items(db: Session, user_id: Optional[pyuuid.UUID] = None) -> int:
+    """Permanently deletes archived threads, vaults (with stored files), and canvases older than 30 days."""
+    cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=ARCHIVE_RETENTION_DAYS)
+    purged = 0
+
+    t_query = db.query(ChatThread).filter(
+        ChatThread.is_archived == True,
+        ChatThread.archived_at != None,
+        ChatThread.archived_at < cutoff,
+    )
+    if user_id:
+        t_query = t_query.filter(ChatThread.user_id == user_id)
+    for t in t_query.all():
+        db.delete(t)
+        purged += 1
+
+    c_query = db.query(ResearchNotebook).filter(
+        ResearchNotebook.is_archived == True,
+        ResearchNotebook.archived_at != None,
+        ResearchNotebook.archived_at < cutoff,
+    )
+    if user_id:
+        c_query = c_query.filter(ResearchNotebook.user_id == user_id)
+    for nb in c_query.all():
+        db.delete(nb)
+        purged += 1
+
+    kb_query = db.query(CustomKnowledgeBase).filter(
+        CustomKnowledgeBase.is_archived == True,
+        CustomKnowledgeBase.archived_at != None,
+        CustomKnowledgeBase.archived_at < cutoff,
+    )
+    if user_id:
+        kb_query = kb_query.filter(CustomKnowledgeBase.user_id == user_id)
+    for kb in kb_query.all():
+        docs = db.query(CustomDocument).filter(CustomDocument.kb_id == kb.id).all()
+        for d in docs:
+            delete_kb_file(d.file_path)
+        db.delete(kb)
+        purged += 1
+
+    if purged > 0:
+        db.commit()
+    return purged
+
+def _days_until_purge(archived_at: Optional[datetime.datetime]) -> int:
+    if not archived_at:
+        return ARCHIVE_RETENTION_DAYS
+    elapsed = (datetime.datetime.utcnow() - archived_at).days
+    return max(0, ARCHIVE_RETENTION_DAYS - elapsed)
+
+@app.get("/api/archive")
+def list_archived_items(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    purge_expired_archived_items(db, user_id=current_user.id)
+
+    archived_threads = db.query(ChatThread).filter(
+        ChatThread.user_id == current_user.id,
+        ChatThread.is_archived == True,
+    ).order_by(ChatThread.created_at.desc()).all()
+
+    archived_kbs = db.query(CustomKnowledgeBase).filter(
+        CustomKnowledgeBase.user_id == current_user.id,
+        CustomKnowledgeBase.is_archived == True,
+    ).order_by(CustomKnowledgeBase.created_at.desc()).all()
+
+    archived_canvases = db.query(ResearchNotebook).filter(
+        ResearchNotebook.user_id == current_user.id,
+        ResearchNotebook.is_archived == True,
+    ).order_by(ResearchNotebook.updated_at.desc()).all()
+
+    return {
+        "threads": [
+            {
+                "id": str(t.id),
+                "title": t.title,
+                "is_pinned": t.is_pinned,
+                "is_archived": True,
+                "archived_at": t.archived_at.isoformat() if t.archived_at else None,
+                "days_remaining": _days_until_purge(t.archived_at),
+                "created_at": t.created_at.isoformat(),
+            }
+            for t in archived_threads
+        ],
+        "vaults": [
+            {
+                "id": str(kb.id),
+                "name": kb.name,
+                "description": kb.description,
+                "status": kb.status,
+                "is_archived": True,
+                "archived_at": kb.archived_at.isoformat() if kb.archived_at else None,
+                "days_remaining": _days_until_purge(kb.archived_at),
+                "created_at": kb.created_at.isoformat(),
+                "documents_count": db.query(CustomDocument).filter(CustomDocument.kb_id == kb.id).count(),
+            }
+            for kb in archived_kbs
+        ],
+        "canvases": [
+            {
+                **_serialize_canvas(
+                    nb,
+                    clip_count=db.query(ResearchClip).filter(ResearchClip.notebook_id == nb.id).count(),
+                ),
+                "archived_at": nb.archived_at.isoformat() if nb.archived_at else None,
+                "days_remaining": _days_until_purge(nb.archived_at),
+            }
+            for nb in archived_canvases
+        ],
+    }
+
+@app.get("/api/canvases/{canvas_id}/clips")
+def list_canvas_clips(canvas_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid canvas_id format")
+    nb = db.query(ResearchNotebook).filter(ResearchNotebook.id == nb_uuid, ResearchNotebook.user_id == current_user.id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Research canvas not found")
+    clips = db.query(ResearchClip).filter(ResearchClip.notebook_id == nb_uuid).order_by(ResearchClip.created_at.desc()).all()
+    return [_serialize_clip(c) for c in clips]
+
+@app.post("/api/canvases/{canvas_id}/clips")
+def add_canvas_clip(canvas_id: str, payload: CanvasClipCreateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid canvas_id format")
+    nb = db.query(ResearchNotebook).filter(ResearchNotebook.id == nb_uuid, ResearchNotebook.user_id == current_user.id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Research canvas not found")
+
+    allowed_types = {"response", "citation", "note", "link", "vault_excerpt"}
+    clip_type = payload.clip_type if payload.clip_type in allowed_types else "note"
+    clip = ResearchClip(
+        notebook_id=nb_uuid,
+        user_id=current_user.id,
+        clip_type=clip_type,
+        title=(payload.title or "Research Clip").strip()[:160],
+        content=payload.content.strip(),
+        source_meta=payload.source_meta or {},
+        tags=[t.strip() for t in (payload.tags or []) if t.strip()][:10],
+        notes=(payload.notes or "").strip() or None,
+    )
+    nb.updated_at = datetime.datetime.utcnow()
+    db.add(clip)
+    db.commit()
+    db.refresh(clip)
+    return _serialize_clip(clip)
+
+@app.patch("/api/canvases/{canvas_id}/clips/{clip_id}")
+def update_canvas_clip(canvas_id: str, clip_id: str, payload: CanvasClipUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+        clip_uuid = pyuuid.UUID(clip_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    clip = db.query(ResearchClip).filter(
+        ResearchClip.id == clip_uuid,
+        ResearchClip.notebook_id == nb_uuid,
+        ResearchClip.user_id == current_user.id,
+    ).first()
+    if not clip:
+        raise HTTPException(status_code=404, detail="Clip not found")
+    if payload.title is not None and payload.title.strip():
+        clip.title = payload.title.strip()[:160]
+    if payload.notes is not None:
+        clip.notes = payload.notes
+    if payload.tags is not None:
+        clip.tags = [t.strip() for t in payload.tags if t.strip()][:10]
+    db.commit()
+    db.refresh(clip)
+    return _serialize_clip(clip)
+
+@app.delete("/api/canvases/{canvas_id}/clips/{clip_id}")
+def delete_canvas_clip(canvas_id: str, clip_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+        clip_uuid = pyuuid.UUID(clip_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    clip = db.query(ResearchClip).filter(
+        ResearchClip.id == clip_uuid,
+        ResearchClip.notebook_id == nb_uuid,
+        ResearchClip.user_id == current_user.id,
+    ).first()
+    if not clip:
+        raise HTTPException(status_code=404, detail="Clip not found")
+    db.delete(clip)
+    db.commit()
+    return {"status": "success"}
+
+@app.post("/api/canvases/{canvas_id}/synthesize")
+async def synthesize_research_canvas(canvas_id: str, payload: CanvasSynthesizeRequest, current_user: User = Depends(get_current_user)):
+    try:
+        nb_uuid = pyuuid.UUID(canvas_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid canvas_id format")
+
+    db = SessionLocal()
+    try:
+        nb = db.query(ResearchNotebook).filter(
+            ResearchNotebook.id == nb_uuid,
+            ResearchNotebook.user_id == current_user.id,
+        ).first()
+        if not nb:
+            raise HTTPException(status_code=404, detail="Research canvas not found")
+        clips = db.query(ResearchClip).filter(ResearchClip.notebook_id == nb_uuid).order_by(ResearchClip.created_at.asc()).all()
+        if not clips:
+            raise HTTPException(status_code=400, detail="Pin at least one response, citation, or note before synthesizing.")
+        nb_title = nb.title
+        nb_topic = nb.topic_type
+        serialized = [_serialize_clip(c) for c in clips]
+    finally:
+        db.close()
+
+    try:
+        draft = await asyncio.to_thread(synthesize_canvas_brief, nb_title, nb_topic, payload.instruction, serialized)
+        return {"draft": draft}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Synthesis failed: {e}")
 
 def _is_gemini_configured() -> bool:
     return bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here")
@@ -967,44 +1422,58 @@ async def chat_stream_generator(
         custom_chunks = []
         custom_kb_name = None
         search_query = user_query
-        
-        if request.augmented_mode:
+        if len(request.messages) > 1:
+            search_query = await asyncio.to_thread(
+                contextualize_search_query,
+                [{"role": m.role, "content": m.content} for m in request.messages],
+                user_query,
+            )
+
+        has_selected_kb = bool(request.selected_kb_id and request.selected_kb_id != "none")
+        effective_augmented_mode = request.augmented_mode or has_selected_kb
+
+        if effective_augmented_mode:
             rag_db = SessionLocal()
             try:
-                if request.selected_kb_id and request.selected_kb_id != "none":
+                if has_selected_kb:
                     try:
                         kb_uuid = pyuuid.UUID(request.selected_kb_id)
                         kb = rag_db.query(CustomKnowledgeBase).filter(
                             CustomKnowledgeBase.id == kb_uuid,
-                            CustomKnowledgeBase.user_id == current_user_id
+                            CustomKnowledgeBase.user_id == current_user_id,
+                            CustomKnowledgeBase.is_archived == False,
                         ).first()
                         if kb:
                             custom_kb_name = kb.name
                             yield f"event: status\ndata: {json.dumps(f'Searching custom vault context ({kb.name})...')}\n\n"
                             await asyncio.sleep(0.05)
 
-                            query_vector = await asyncio.to_thread(get_query_embedding, user_query)
+                            query_vector = await asyncio.to_thread(get_query_embedding, search_query)
                             if not all(v == 0.0 for v in query_vector):
                                 sql = text("""
-                                    SELECT chunk.content, doc.filename
+                                    SELECT chunk.content, doc.filename,
+                                           (1 - (chunk.embedding <=> CAST(:query_embedding AS vector))) AS score
                                     FROM custom_document_chunks chunk
                                     JOIN custom_documents doc ON doc.id = chunk.document_id
                                     WHERE doc.kb_id = :kb_id AND doc.status = 'completed'
-                                    ORDER BY chunk.embedding <#> CAST(:query_embedding AS vector)
-                                    LIMIT 4;
+                                      AND chunk.embedding IS NOT NULL
+                                    ORDER BY chunk.embedding <=> CAST(:query_embedding AS vector)
+                                    LIMIT 6;
                                 """)
                                 res = rag_db.execute(sql, {"query_embedding": query_vector, "kb_id": kb_uuid})
                                 for row in res:
-                                    custom_chunks.append({
-                                        "filename": row.filename,
-                                        "content": row.content
-                                    })
+                                    if float(row.score or 0.0) >= 0.28:
+                                        custom_chunks.append({
+                                            "filename": row.filename,
+                                            "content": row.content,
+                                            "score": float(row.score or 0.0),
+                                        })
 
                             if custom_chunks:
                                 yield f"event: status\ndata: {json.dumps('Extracting key legal concepts from your vault documents...')}\n\n"
                                 await asyncio.sleep(0.05)
                                 custom_context_text = "\n\n".join([f"[{c['filename']}]: {c['content']}" for c in custom_chunks])
-                                search_query = await asyncio.to_thread(generate_mediator_query, user_query, custom_context_text)
+                                search_query = await asyncio.to_thread(generate_mediator_query, search_query, custom_context_text)
                                 print(f"Generated mediator search query signature: {search_query}")
                     except Exception as kb_err:
                         print(f"Error querying custom KB: {kb_err}")
@@ -1014,118 +1483,77 @@ async def chat_stream_generator(
 
                 try:
                     search_start = time.time()
-                    sources = await asyncio.to_thread(hybrid_search_rrf, rag_db, search_query, 4)
+                    candidate_sources = await asyncio.to_thread(hybrid_search_rrf, rag_db, search_query, 6)
                     search_time_ms = int((time.time() - search_start) * 1000)
-
-                    if sources:
-                        yield f"event: status\ndata: {json.dumps(f'Found {len(sources)} statutory sources. Re-ranking...')}\n\n"
-                        await asyncio.sleep(0.05)
-
-                        def get_relative_pdf_path(source_file: str) -> str:
-                            return os.path.basename(source_file) if source_file else ""
-
-                        sources_payload = [
-                            {
-                                "act_title": s["act_title"],
-                                "section_title": s["section_title"],
-                                "metadata": s["metadata"],
-                                "pdf_name": os.path.basename(s["metadata"].get("source_file", "")) if s["metadata"] else "",
-                                "pdf_relative_path": get_relative_pdf_path(s["metadata"].get("source_file", "")) if s["metadata"] else "",
-                                "snippets": s["snippets"]
-                            }
-                            for s in sources
-                        ]
-                        yield f"event: sources\ndata: {json.dumps(sources_payload)}\n\n"
-
-                        search_meta = {
-                            "count": len(sources),
-                            "time_ms": search_time_ms,
-                            "type": "Hybrid Dense + Sparse (RRF)"
-                        }
-                        yield f"event: search_stats\ndata: {json.dumps(search_meta)}\n\n"
-                    else:
-                        yield f"event: status\ndata: {json.dumps('No high-confidence database records matched. Falling back to LLM parametric memory.')}\n\n"
-                        await asyncio.sleep(0.05)
                 except Exception as search_err:
                     print(f"RAG search exception: {search_err}")
+                    candidate_sources = []
+                    search_time_ms = 0
                     yield f"event: status\ndata: {json.dumps('RAG lookup failed. Defaulting to standard inference...')}\n\n"
                     await asyncio.sleep(0.05)
             finally:
                 rag_db.close()
 
-        # 2. Build inference prompt with tuned parameters for concise answers
-        system_prompt = (
-            "You are Vidhaan AI, a premium, production-grade legal AI assistant specializing in Indian Statutory Law.\n"
-            "Your tone must be authoritative, neutral, clear, and highly professional.\n\n"
-            "CRITICAL INSTRUCTIONS:\n"
-            "1. Keep your answers brief, simple, and easy to understand. Summarize the key legal rules in a few lines of text, keeping the response concise and contextually aligned with the user's specific question.\n"
-            "2. Provide a detailed or comprehensive explanation ONLY if the user explicitly asks or insists on a detailed answer. Otherwise, default to a short, high-level summary.\n"
-            "3. Do NOT include any conversational disclaimers, pleasantries, fluff, intro, or concluding remarks (e.g., do NOT say 'Here is the analysis', 'Hope this helps', etc.).\n"
-            "4. Anchor your responses by explicitly citing the Act name and specific Section/Article numbers where applicable.\n"
-            "5. If the database context is relevant, extract the core rule and present it simply. If the database context does not contain the answer, solve the user's prompt using your internal legal parametric knowledge in the same concise, structured format.\n"
-        )
-        
-        if request.selected_kb_id and request.selected_kb_id != "none":
-            system_prompt += (
-                "6. You MUST evaluate whether the user's uploaded Custom Vault documents are relevant and utilized in drafting your response.\n"
-                "At the very end of your response, you MUST yield a metadata payload line indicating whether the Custom KB was utilized or not.\n"
-                "This line must start with the exact prefix `__KB_UTILIZATION_METADATA__: ` followed by a JSON object containing 'utilized' (boolean) and 'explanation' (string).\n"
-                "Example format:\n"
-                "__KB_UTILIZATION_METADATA__: {\"utilized\": true, \"explanation\": \"The eviction notice hearing dates match rent control timings.\"}\n"
-                "Ensure this metadata line is on its own separate line at the very end of your response text. Do not omit it.\n\n"
+            # Pydantic Retrieval Grader Guardrail (filters out irrelevant false positives)
+            yield f"event: status\ndata: {json.dumps('Verifying retrieved sources with grounding guardrails...')}\n\n"
+            assessment = await asyncio.to_thread(
+                grade_retrieved_context,
+                user_query,
+                candidate_sources,
+                custom_chunks,
             )
-        else:
-            system_prompt += "\n"
+            sources = [candidate_sources[i - 1] for i in assessment.relevant_source_indices if 1 <= i <= len(candidate_sources)]
+            custom_chunks = [custom_chunks[i - 1] for i in assessment.relevant_vault_indices if 1 <= i <= len(custom_chunks)]
+            filtered_out = max(0, len(candidate_sources) - len(sources))
 
-        if request.augmented_mode and (sources or custom_chunks):
-            system_prompt += (
-                "You have been provided with authoritative sources retrieved from our statutory legal database "
-                "and/or the user's custom vault knowledge base documents.\n"
-                "Use these sources explicitly to ground and verify your answer. Anchor your responses by explicitly citing "
-                "the Act name and specific Section/Article numbers where applicable.\n\n"
-                "CRITICAL GROUNDING & RELEVANCE RULES:\n"
-                "1. Assess whether the provided public database sources are contextually relevant to the user's query.\n"
-                "2. If the public database sources do NOT contain relevant statutory provisions for the query, "
-                "you MUST begin your response with this exact warning: '⚠️ *Note: Relevant statutory documents for this query were not found in our database index. "
-                "The following answer is synthesized from fallback parametric knowledge:*'\n"
-                "3. Relate public statutory provisions to custom vault documents if they touch on the same topic.\n\n"
-            )
-            
-            if custom_chunks:
-                system_prompt += (
-                    f"Here are the retrieved user Custom Vault document references (Vault Name: {custom_kb_name or 'Custom KB'}):\n"
-                    "--------------------------------------------------\n"
-                )
-                for idx, chunk in enumerate(custom_chunks, start=1):
-                    system_prompt += (
-                        f"CUSTOM VAULT SOURCE {idx} (File: {chunk['filename']}):\n"
-                        f"Text Context:\n{chunk['content']}\n"
-                        "--------------------------------------------------\n"
-                    )
-            
             if sources:
-                system_prompt += (
-                    "Here are the retrieved public statutory source references:\n"
-                    "--------------------------------------------------\n"
-                )
-                for idx, src in enumerate(sources, start=1):
-                    system_prompt += (
-                        f"SOURCE {idx}:\n"
-                        f"Act: {src['act_title']}\n"
-                        f"Section/Article: {src['section_title']}\n"
-                        f"Text Context:\n{src['content']}\n"
-                        "--------------------------------------------------\n"
-                    )
-            
-            system_prompt += (
-                "\nProvide a concise legal analysis summarizing the core provision. Explain it simply in a few lines of text.\n"
-                "Rely strictly on the grounding rules above to handle relevance and source discrepancies."
-            )
+                def get_relative_pdf_path(source_file: str) -> str:
+                    return os.path.basename(source_file) if source_file else ""
+
+                sources_payload = [
+                    {
+                        "act_title": s["act_title"],
+                        "section_title": s["section_title"],
+                        "metadata": s["metadata"],
+                        "pdf_name": os.path.basename(s["metadata"].get("source_file", "")) if s["metadata"] else "",
+                        "pdf_relative_path": get_relative_pdf_path(s["metadata"].get("source_file", "")) if s["metadata"] else "",
+                        "snippets": s["snippets"]
+                    }
+                    for s in sources
+                ]
+                yield f"event: sources\ndata: {json.dumps(sources_payload)}\n\n"
+
+            search_meta = {
+                "count": len(sources),
+                "time_ms": search_time_ms,
+                "type": "Hybrid Dense + Sparse (RRF)",
+                "grounding_mode": assessment.grounding_mode,
+                "grounding_reason": assessment.grounding_reason,
+                "verified_citations": assessment.verified_citations,
+                "filtered_out": filtered_out,
+            }
+            yield f"event: search_stats\ndata: {json.dumps(search_meta)}\n\n"
+            yield f"event: grounding\ndata: {json.dumps({'mode': assessment.grounding_mode, 'reason': assessment.grounding_reason, 'verified_citations': assessment.verified_citations, 'filtered_out': filtered_out})}\n\n"
         else:
-            system_prompt += (
-                "Provide a concise legal analysis summarizing the core provision based on your parametric knowledge of Indian Law. "
-                "Keep the response brief and contextually aligned, with no general conversational disclaimers."
+            from app.rag_guardrails import RetrievalAssessment
+            assessment = RetrievalAssessment(
+                query_intent="general_research",
+                relevant_source_indices=[],
+                relevant_vault_indices=[],
+                grounding_mode="parametric_fallback",
+                grounding_reason="Statutory RAG mode disabled by user.",
+                verified_citations=[],
             )
+
+        # 2. Build strict Pydantic-guided system prompt
+        system_prompt = build_grounded_system_prompt(
+            assessment=assessment,
+            verified_sources=sources,
+            verified_vault_chunks=custom_chunks,
+            custom_kb_name=custom_kb_name,
+            has_selected_kb=has_selected_kb and custom_kb_name is not None,
+            augmented_mode=effective_augmented_mode,
+        )
 
         # 3. Stream Inference (Unified Gemini Primary or Groq, non-blocking async queue)
         yield f"event: status\ndata: {json.dumps('Synthesizing professional legal response...')}\n\n"
@@ -1427,7 +1855,10 @@ def create_knowledge_base(payload: KBCreateRequest, db: Session = Depends(get_db
 
 @app.get("/api/kb")
 def list_knowledge_bases(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    kbs = db.query(CustomKnowledgeBase).filter(CustomKnowledgeBase.user_id == current_user.id).order_by(CustomKnowledgeBase.created_at.desc()).all()
+    kbs = db.query(CustomKnowledgeBase).filter(
+        CustomKnowledgeBase.user_id == current_user.id,
+        CustomKnowledgeBase.is_archived == False,
+    ).order_by(CustomKnowledgeBase.created_at.desc()).all()
     result = []
     for kb in kbs:
         docs = db.query(CustomDocument).filter(CustomDocument.kb_id == kb.id).all()
@@ -1481,6 +1912,46 @@ def get_knowledge_base(kb_id: str, db: Session = Depends(get_db), current_user: 
             for d in docs
         ]
     }
+
+@app.patch("/api/kb/{kb_id}")
+def update_knowledge_base(kb_id: str, payload: KBUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        kb_uuid = pyuuid.UUID(kb_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    kb = db.query(CustomKnowledgeBase).filter(CustomKnowledgeBase.id == kb_uuid, CustomKnowledgeBase.user_id == current_user.id).first()
+    if not kb:
+        raise HTTPException(status_code=404, detail="Vault not found")
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Vault name is required")
+    kb.name = name[:120]
+    if payload.description is not None:
+        kb.description = payload.description.strip() or None
+    db.commit()
+    db.refresh(kb)
+    return {
+        "id": str(kb.id),
+        "name": kb.name,
+        "description": kb.description,
+        "status": kb.status,
+        "created_at": kb.created_at.isoformat(),
+    }
+
+@app.put("/api/kb/{kb_id}/archive")
+def toggle_archive_knowledge_base(kb_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        kb_uuid = pyuuid.UUID(kb_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    kb = db.query(CustomKnowledgeBase).filter(CustomKnowledgeBase.id == kb_uuid, CustomKnowledgeBase.user_id == current_user.id).first()
+    if not kb:
+        raise HTTPException(status_code=404, detail="Vault not found")
+    kb.is_archived = not kb.is_archived
+    kb.archived_at = datetime.datetime.utcnow() if kb.is_archived else None
+    db.commit()
+    db.refresh(kb)
+    return {"status": "success", "is_archived": kb.is_archived}
 
 @app.delete("/api/kb/{kb_id}")
 def delete_knowledge_base(kb_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -1542,12 +2013,23 @@ def upload_kb_document(
     if ext not in [".pdf", ".docx", ".doc", ".txt"]:
         raise HTTPException(status_code=400, detail="Unsupported format. Only .pdf, .docx, and .txt files are allowed.")
         
-    # 3. File size check (5MB limit)
+    # 3. File size check (20MB per file, 100MB total per vault)
+    max_file_bytes = 20 * 1024 * 1024
+    max_vault_bytes = 100 * 1024 * 1024
     file.file.seek(0, os.SEEK_END)
     file_size = file.file.tell()
     file.file.seek(0)
-    if file_size > 5 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File size exceeds the maximum limit of 5MB.")
+    if file_size > max_file_bytes:
+        raise HTTPException(status_code=400, detail="File size exceeds the maximum limit of 20MB.")
+
+    existing_docs = db.query(CustomDocument).filter(CustomDocument.kb_id == kb_uuid).all()
+    current_vault_bytes = sum((d.file_size or 0) for d in existing_docs)
+    if current_vault_bytes + file_size > max_vault_bytes:
+        remaining_mb = max(0.0, (max_vault_bytes - current_vault_bytes) / (1024 * 1024))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Vault storage limit (100MB) exceeded. {remaining_mb:.1f}MB remaining in this vault.",
+        )
         
     # 4. Save to GCS (or local uploads directory in dev)
     safe_filename = "".join(c for c in filename if c.isalnum() or c in "._- ")
@@ -1675,7 +2157,7 @@ def download_kb_document(
     return StreamingResponse(
         io.BytesIO(file_bytes),
         media_type=media_type,
-        headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+        headers={"Content-Disposition": f'inline; filename="{_safe_disposition_filename(doc.filename)}"'},
     )
 
 @app.get("/api/kb/preview/{vault_name}/{filename}")
@@ -1739,7 +2221,7 @@ def preview_kb_document_by_name(
     return StreamingResponse(
         io.BytesIO(file_bytes),
         media_type=media_type,
-        headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+        headers={"Content-Disposition": f'inline; filename="{_safe_disposition_filename(doc.filename)}"'},
     )
 
 class TicketRequest(BaseModel):
@@ -1806,7 +2288,7 @@ def view_file_by_ticket(ticket_id: str, db: Session = Depends(get_db)):
     return StreamingResponse(
         io.BytesIO(file_bytes),
         media_type=media_type,
-        headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+        headers={"Content-Disposition": f'inline; filename="{_safe_disposition_filename(doc.filename)}"'},
     )
 
 if __name__ == "__main__":

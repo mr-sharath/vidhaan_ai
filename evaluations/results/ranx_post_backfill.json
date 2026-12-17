@@ -1,0 +1,52 @@
+{
+  "framework": "ranx",
+  "version": "0.3.21",
+  "stage": "post_backfill_5233_valid_vectors",
+  "num_queries": 10,
+  "models": {
+    "dense_only_post_backfill": {
+      "hit_rate@1": 0.7,
+      "hit_rate@3": 0.9,
+      "hit_rate@6": 1.0,
+      "mrr@6": 0.825,
+      "ndcg@6": 0.8693,
+      "map@6": 0.825,
+      "recall@6": 1.0
+    },
+    "sparse_only": {
+      "hit_rate@1": 0.2,
+      "hit_rate@3": 0.5,
+      "hit_rate@6": 0.7,
+      "mrr@6": 0.3733,
+      "ndcg@6": 0.4536,
+      "map@6": 0.3733,
+      "recall@6": 0.7
+    },
+    "baseline_hybrid_rrf": {
+      "hit_rate@1": 0.6,
+      "hit_rate@3": 0.9,
+      "hit_rate@6": 1.0,
+      "mrr@6": 0.7533,
+      "ndcg@6": 0.8149,
+      "map@6": 0.7533,
+      "recall@6": 1.0
+    },
+    "tuned_hybrid_flashrank": {
+      "hit_rate@1": 0.9,
+      "hit_rate@3": 1.0,
+      "hit_rate@6": 1.0,
+      "mrr@6": 0.95,
+      "ndcg@6": 0.9631,
+      "map@6": 0.95,
+      "recall@6": 1.0
+    }
+  },
+  "q6_article_15_recovery": {
+    "expected_parent_ids": [
+      "a4d3b94d-78a0-4100-a30b-b3edc3f03014"
+    ],
+    "dense_rank1_hit": true,
+    "hybrid_rank1_hit": true
+  },
+  "comparison_table": "#    Model                     Hit Rate@1      Hit Rate@6  MRR@6    NDCG@6\n---  ------------------------  ------------  ------------  -------  --------\na    dense_only_post_backfill  0.700                  1    0.825\u1d47   0.869\u1d47\nb    sparse_only               0.200                  0.7  0.373    0.454\nc    baseline_hybrid_rrf       0.600                  1    0.753\u1d47   0.815\u1d47\nd    tuned_hybrid_flashrank    0.900\u1d47                 1    0.950\u1d47   0.963\u1d47"
+}

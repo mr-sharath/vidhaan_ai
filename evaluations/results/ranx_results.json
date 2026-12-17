@@ -1,0 +1,44 @@
+{
+  "framework": "ranx",
+  "version": "0.3.21",
+  "num_queries": 10,
+  "models": {
+    "dense_only": {
+      "hit_rate@1": 0.0,
+      "hit_rate@3": 0.0,
+      "hit_rate@6": 0.0,
+      "mrr@6": 0.0,
+      "ndcg@6": 0.0,
+      "map@6": 0.0,
+      "recall@6": 0.0
+    },
+    "sparse_only": {
+      "hit_rate@1": 0.2,
+      "hit_rate@3": 0.5,
+      "hit_rate@6": 0.7,
+      "mrr@6": 0.3583,
+      "ndcg@6": 0.4418,
+      "map@6": 0.3583,
+      "recall@6": 0.7
+    },
+    "baseline_hybrid_rrf": {
+      "hit_rate@1": 0.0,
+      "hit_rate@3": 0.2,
+      "hit_rate@6": 0.2,
+      "mrr@6": 0.1,
+      "ndcg@6": 0.1262,
+      "map@6": 0.1,
+      "recall@6": 0.2
+    },
+    "tuned_hybrid_flashrank": {
+      "hit_rate@1": 0.8,
+      "hit_rate@3": 0.9,
+      "hit_rate@6": 0.9,
+      "mrr@6": 0.85,
+      "ndcg@6": 0.8631,
+      "map@6": 0.85,
+      "recall@6": 0.9
+    }
+  },
+  "comparison_table": "#    Model                   Hit Rate@1    Hit Rate@6    MRR@6     NDCG@6\n---  ----------------------  ------------  ------------  --------  --------\na    dense_only              0.000         0.000         0.000     0.000\nb    sparse_only             0.200         0.700\u1d43\u1d9c       0.358\u1d43    0.442\u1d43\u1d9c\nc    baseline_hybrid_rrf     0.000         0.200         0.100     0.126\nd    tuned_hybrid_flashrank  0.800\u1d43\u1d47\u1d9c      0.900\u1d43\u1d9c       0.850\u1d43\u1d47\u1d9c  0.863\u1d43\u1d47\u1d9c"
+}

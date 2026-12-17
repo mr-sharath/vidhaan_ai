@@ -68,7 +68,7 @@ export default function TermsOfService() {
             Terms & Conditions
           </h1>
           <p className="text-xs font-mono text-slate-405 dark:text-slate-400">
-            Last Updated: June 30, 2026 • Version 1.0 (India)
+            Last Updated: December 16, 2026 • Version 1.1 (India)
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export default function TermsOfService() {
               5. API Dependencies & Third-Party LLM Policy
             </h2>
             <p>
-              The Service relies on third-party foundational Large Language Models (including Google Gemini and Meta Llama). Services are subject to the availability, uptime, policies, and rate limits of these third-party providers. We assume no responsibility for service disruptions, outages, or modifications to the terms of these third-party APIs.
+              The Service relies primarily on Google Gemini models (`gemini-2.5-flash` and `gemini-embedding-2`), with optional third-party failover providers (such as Groq) when configured. Services are subject to the availability, uptime, policies, and rate limits of these third-party providers. We also enforce per-user request quotas and access controls to ensure platform reliability.
             </p>
           </section>
 
@@ -144,7 +144,7 @@ export default function TermsOfService() {
               6. Future Monetization & Billing
             </h2>
             <p>
-              Vidhaan AI is currently offered in a developmental phase. We reserve the right to modify access tiers, apply usage limits, or introduce paid subscription layers at any time. Any changes to pricing structures will be communicated with reasonable notice.
+              Vidhaan AI provides access to statutory research, private Custom Knowledge Vaults (user-uploaded PDF/DOCX/TXT files up to 20MB/file and 100MB/vault), and Research Canvas tools on an as-available basis. Archived items are retained for 30 days before permanent auto-deletion. We reserve the right to modify service tiers, usage quotas, rate limits, or introduce paid individual/enterprise plans with reasonable prior notice.
             </p>
           </section>
 

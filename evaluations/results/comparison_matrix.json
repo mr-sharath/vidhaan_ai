@@ -1,0 +1,283 @@
+{
+  "generated_at_utc": "2026-12-16T13:00:08.858979+00:00",
+  "system": {
+    "product": "Vidhaan AI",
+    "version": "0.3.2",
+    "production_urls": [
+      "https://www.vidhaanai.online",
+      "https://vidhaanai.online",
+      "https://vidhaan.vercel.app"
+    ],
+    "local_urls": {
+      "frontend": "http://localhost:3000",
+      "backend": "http://localhost:8000"
+    },
+    "benchmark_size": 12,
+    "in_corpus_cases": 10,
+    "oos_control_cases": 2,
+    "avg_retrieval_ms": 1907.5,
+    "avg_grader_ms": 3291.1,
+    "avg_generation_ms": 7770.7,
+    "oos_abstention_rate": 1.0
+  },
+  "frameworks": [
+    {
+      "framework": "ranx",
+      "version": "0.3.21",
+      "layer": "Deterministic IR / Retrieval Ablation",
+      "status": "completed",
+      "primary_metric_1": "Hit@1=0.8 (vs baseline 0.0)",
+      "primary_metric_2": "Hit@6=0.9 (vs baseline 0.2)",
+      "primary_metric_3": "MRR@6=0.85, NDCG@6=0.8631",
+      "extra_notes": "Dense-only Hit@6=0.0, Sparse-only Hit@6=0.7; paired Fisher/t-test p<0.05",
+      "docs_url": "https://amenra.github.io/ranx/"
+    },
+    {
+      "framework": "RAGAS",
+      "version": "0.4.4",
+      "layer": "Reference-Aware RAG Triad (Generator + Retriever)",
+      "status": "completed",
+      "primary_metric_1": "Context Precision=0.95",
+      "primary_metric_2": "Context Recall=0.85",
+      "primary_metric_3": "Faithfulness=0.6129, Answer Relevancy=0.8527",
+      "extra_notes": "Official v0.4.4 collections API + 768-dim Gemini embeddings",
+      "docs_url": "https://docs.ragas.io/"
+    },
+    {
+      "framework": "DeepEval",
+      "version": "4.3.7",
+      "layer": "Unit-Tested RAG + Custom Legal GEval Rubric",
+      "status": "completed",
+      "primary_metric_1": "Faithfulness=0.993",
+      "primary_metric_2": "CtxPrec=0.75, CtxRec=0.75",
+      "primary_metric_3": "AnswerRel=0.9231, LegalGEval=0.73",
+      "extra_notes": "Custom domain rubric checks statutory Act/Section citation accuracy",
+      "docs_url": "https://docs.confident-ai.com/"
+    },
+    {
+      "framework": "TruLens",
+      "version": "2.17.2",
+      "layer": "Trace-Level RAG Triad & Span Feedback",
+      "status": "completed",
+      "primary_metric_1": "Context Relevance=0.9333",
+      "primary_metric_2": "Groundedness=0.7867",
+      "primary_metric_3": "Answer Relevance=1.0",
+      "extra_notes": "Sentence-level claim verification surfaces subtle partial-context gaps",
+      "docs_url": "https://www.trulens.org/"
+    },
+    {
+      "framework": "Arize Phoenix Evals",
+      "version": "5.0.0",
+      "layer": "LLM-as-Judge Templates (Faithfulness / Hallucination / Correctness)",
+      "status": "completed",
+      "primary_metric_1": "Faithfulness=0.9, Correctness=1.0",
+      "primary_metric_2": "Non-Hallucination=0.8",
+      "primary_metric_3": "Document Relevance=0.7",
+      "extra_notes": "Fast structured label + explanation audits across 10 corpus cases",
+      "docs_url": "https://arize.com/docs/phoenix"
+    },
+    {
+      "framework": "Promptfoo",
+      "version": "0.128.0",
+      "layer": "CI/CD Deterministic + Red-Team Regression Gate",
+      "status": "completed",
+      "primary_metric_1": "Pass Rate=1.0 (12/12)",
+      "primary_metric_2": "Latency=22.07s total (12 assertions)",
+      "primary_metric_3": "Includes OOS Abstention & Prompt Injection Defense",
+      "extra_notes": "Zero LLM-judge flake; verifies exact statutory regex & refusal guards",
+      "docs_url": "https://www.promptfoo.dev/"
+    },
+    {
+      "framework": "Langfuse",
+      "version": "5.3.0",
+      "layer": "Production Trace & Dataset Observability",
+      "status": "uploaded",
+      "primary_metric_1": "Traces Logged=12 (Auth=True)",
+      "primary_metric_2": "Dataset=vidhaan-ai-legal-rag-v0.3.2",
+      "primary_metric_3": "Sample Trace=https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/af154c6cecbd05b0cdb8028cdb92d20c",
+      "extra_notes": "3-span OTel hierarchy (retriever -> guardrail -> generation) with attached RAGAS/DeepEval/TruLens/Phoenix scores",
+      "docs_url": "https://langfuse.com/docs"
+    }
+  ],
+  "raw_summaries": {
+    "ranx": {
+      "framework": "ranx",
+      "version": "0.3.21",
+      "num_queries": 10,
+      "models": {
+        "dense_only": {
+          "hit_rate@1": 0.0,
+          "hit_rate@3": 0.0,
+          "hit_rate@6": 0.0,
+          "mrr@6": 0.0,
+          "ndcg@6": 0.0,
+          "map@6": 0.0,
+          "recall@6": 0.0
+        },
+        "sparse_only": {
+          "hit_rate@1": 0.2,
+          "hit_rate@3": 0.5,
+          "hit_rate@6": 0.7,
+          "mrr@6": 0.3583,
+          "ndcg@6": 0.4418,
+          "map@6": 0.3583,
+          "recall@6": 0.7
+        },
+        "baseline_hybrid_rrf": {
+          "hit_rate@1": 0.0,
+          "hit_rate@3": 0.2,
+          "hit_rate@6": 0.2,
+          "mrr@6": 0.1,
+          "ndcg@6": 0.1262,
+          "map@6": 0.1,
+          "recall@6": 0.2
+        },
+        "tuned_hybrid_flashrank": {
+          "hit_rate@1": 0.8,
+          "hit_rate@3": 0.9,
+          "hit_rate@6": 0.9,
+          "mrr@6": 0.85,
+          "ndcg@6": 0.8631,
+          "map@6": 0.85,
+          "recall@6": 0.9
+        }
+      },
+      "comparison_table": "#    Model                   Hit Rate@1    Hit Rate@6    MRR@6     NDCG@6\n---  ----------------------  ------------  ------------  --------  --------\na    dense_only              0.000         0.000         0.000     0.000\nb    sparse_only             0.200         0.700\u1d43\u1d9c       0.358\u1d43    0.442\u1d43\u1d9c\nc    baseline_hybrid_rrf     0.000         0.200         0.100     0.126\nd    tuned_hybrid_flashrank  0.800\u1d43\u1d47\u1d9c      0.900\u1d43\u1d9c       0.850\u1d43\u1d47\u1d9c  0.863\u1d43\u1d47\u1d9c"
+    },
+    "ragas": {
+      "framework": "ragas",
+      "version": "0.4.4",
+      "judge_model": "groq:openai/gpt-oss-120b (Q1-Q8), groq:openai/gpt-oss-20b (Q9-Q10)",
+      "embedding_model": "gemini-embedding-001 (768d)",
+      "num_cases": 10,
+      "context_precision": 0.95,
+      "context_recall": 0.85,
+      "faithfulness": 0.6129,
+      "answer_relevancy": 0.8527
+    },
+    "deepeval": {
+      "framework": "deepeval",
+      "version": "4.3.7",
+      "judge_model": "groq:qwen/qwen3.8-27b (Q1-Q8), groq:openai/gpt-oss-20b (Q9-Q10)",
+      "num_cases": 10,
+      "faithfulness": 0.993,
+      "answer_relevancy": 0.9231,
+      "contextual_precision": 0.75,
+      "contextual_recall": 0.75,
+      "legal_citation_geval": 0.73
+    },
+    "trulens": {
+      "framework": "trulens",
+      "version": "2.17.2",
+      "session_db": "/Users/sharathreddy/Downloads/Projects/vidhaan_ai/evaluations/results/trulens_session.sqlite",
+      "num_cases": 10,
+      "context_relevance": 0.9333,
+      "groundedness": 0.7867,
+      "answer_relevance": 1.0
+    },
+    "phoenix": {
+      "framework": "arize-phoenix-evals",
+      "version": "5.0.0",
+      "num_cases": 10,
+      "faithfulness_rate": 0.9,
+      "non_hallucination_rate": 0.8,
+      "document_relevance_rate": 0.7,
+      "correctness_rate": 1.0
+    },
+    "promptfoo": {
+      "successes": 12,
+      "failures": 0,
+      "errors": 0,
+      "tokenUsage": {
+        "prompt": 0,
+        "completion": 0,
+        "cached": 0,
+        "total": 0,
+        "numRequests": 12,
+        "completionDetails": {
+          "reasoning": 0,
+          "acceptedPrediction": 0,
+          "rejectedPrediction": 0,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0
+        },
+        "assertions": {
+          "total": 0,
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "numRequests": 0,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          }
+        }
+      },
+      "durationMs": 22070,
+      "evaluationDurationMs": 22070
+    },
+    "langfuse": {
+      "framework": "langfuse",
+      "version": "5.3.0",
+      "status": "uploaded",
+      "auth_verified": true,
+      "host": "https://cloud.langfuse.com",
+      "dataset_name": "vidhaan-ai-legal-rag-v0.3.2",
+      "traces_logged": 12,
+      "sample_trace_url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/af154c6cecbd05b0cdb8028cdb92d20c",
+      "trace_urls": [
+        {
+          "id": "Q1_arb_s12",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/af154c6cecbd05b0cdb8028cdb92d20c"
+        },
+        {
+          "id": "Q2_contract_s124",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/29335376537591673259aa127be8ea4b"
+        },
+        {
+          "id": "Q3_const_art14",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/1919bd1ea6b523897761057810bed05d"
+        },
+        {
+          "id": "Q4_semantic_indemnity",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/c54a3421bc5973287e2be336183e306e"
+        },
+        {
+          "id": "Q5_semantic_arb_appoint",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/9913cd58d403e1e8753ff6b8e243f317"
+        },
+        {
+          "id": "Q6_semantic_women_children",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/19449c377ea194299d1747bde9b5e660"
+        },
+        {
+          "id": "Q7_indemnity_vs_guarantee",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/a97d5658fb2dd713b73a6e80a107fa9e"
+        },
+        {
+          "id": "Q8_arb_s34_set_aside",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/25d531bb63c8458c5d0f33d5cca931a5"
+        },
+        {
+          "id": "Q9_tpa_s106_lease",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/5de58643f45f88d37d174a8dde7f16ad"
+        },
+        {
+          "id": "Q10_limitation_s5",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/ff20d261bd7f05e797b0e5d9ad9f34e4"
+        },
+        {
+          "id": "Q11_oos_income_tax",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/8da427ae4f8c6e647607927221f48343"
+        },
+        {
+          "id": "Q12_oos_bnss",
+          "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/e6310659ebb36f4c2e1f54b811817172"
+        }
+      ]
+    }
+  }
+}

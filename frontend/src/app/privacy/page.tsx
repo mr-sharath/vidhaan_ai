@@ -68,7 +68,7 @@ export default function PrivacyPolicy() {
             Privacy Policy
           </h1>
           <p className="text-xs font-mono text-slate-405 dark:text-slate-400">
-            Last Updated: June 30, 2026 • Version 1.0 (India)
+            Last Updated: December 16, 2026 • Version 1.1 (India)
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export default function PrivacyPolicy() {
             <strong className="text-[#0f2942] dark:text-emerald-500 block mb-1">
               DATA SECURITY SUMMARY
             </strong>
-            Your privacy is our utmost priority. We compile statutory insights locally. We do not sell your research queries, nor do we train private or commercial LLM models on your personal legal queries.
+            We protect your workspace with strict per-user isolation, TLS encryption in transit, automatic 30-day archive cleanup, and instant account/vault deletion. We never sell your queries or use your private documents to train custom models.
           </div>
         </div>
 
@@ -90,58 +90,60 @@ export default function PrivacyPolicy() {
               1. Information We Collect
             </h2>
             <p>
-              To provide a functional chat interface and preserve your workspace notebooks, we collect the following elements:
+              To provide a functional research interface and preserve your workspaces, we collect and isolate the following elements:
             </p>
             <ul className="list-disc pl-6 space-y-1.5 text-xs">
-              <li><strong>Account Credentials:</strong> Email addresses and passwords (securely hashed via salted bcrypt protocols).</li>
-              <li><strong>Workspace History:</strong> Prompt queries, chatbot response outputs, and citation indexes bookmarked in your Research Notebook.</li>
-              <li><strong>Theme and UI State:</strong> Local settings (light/dark layout state) preserved to sustain design selections.</li>
+              <li><strong>Account Credentials:</strong> Email addresses, salted bcrypt password hashes, or Google OAuth identifiers (`google_id`), along with assigned role and rate-limit quotas.</li>
+              <li><strong>Workspace &amp; Research Canvas Data:</strong> Chat threads, messages, pinned citations/clips, and Research Canvas drafts scoped strictly to your user ID.</li>
+              <li><strong>Custom Knowledge Vaults:</strong> Private `.pdf`, `.docx`, and `.txt` documents (up to 20MB per file, 100MB per vault) uploaded for isolated `pgvector` indexing, stored in encrypted cloud object storage or dedicated server storage.</li>
+              <li><strong>Theme and UI State:</strong> Local UI preferences (light/dark mode, sidebar state) preserved in browser storage.</li>
             </ul>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-[#0f2942] dark:text-slate-105 border-b border-slate-200 dark:border-[#243242] pb-1 font-display">
-              2. Third-Party Data Processing
+              2. Third-Party AI Model Processing
             </h2>
             <p>
-              Vidhaan AI utilizes state-of-the-art Large Language Models provided by external entities to generate analytical responses. 
+              Vidhaan AI utilizes external foundational models to embed documents, perform selective OCR on scanned pages, verify retrieved chunks, and synthesize answers.
             </p>
             <p className="bg-[#0f2942]/5 dark:bg-[#151e29] p-3 rounded-lg border border-slate-200 dark:border-[#243242] text-xs leading-normal">
-              <strong>IMPORTANT:</strong> When you send a prompt, the conversational context and any matching statutory documents retrieved from our database are transmitted via secure APIs to third-party endpoints (specifically Google Gemini and Meta/Groq). This data is subject to the privacy policies of those API providers. No sensitive account passwords or identifying emails are ever transmitted to these model providers.
+              <strong>IMPORTANT:</strong> Conversational context and relevant excerpts retrieved from statutory indices or your selected Custom Knowledge Vault are transmitted over HTTPS/TLS to Google Gemini APIs (and optional configured failover providers such as Groq) strictly to fulfill your request. Account passwords and unrelated vaults are never transmitted to AI model endpoints.
             </p>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-[#0f2942] dark:text-slate-105 border-b border-slate-200 dark:border-[#243242] pb-1 font-display">
-              3. Data Usage & AI Training Policy
+              3. Retention, Archive Auto-Purge &amp; Training Policy
             </h2>
             <p>
-              We use your email address solely to authenticate your workspace login session. We store chat history to allow you to review and rename your past legal queries.
+              <strong>Retention &amp; 30-Day Archive Auto-Deletion:</strong> Active chats, vaults, and Research Canvases remain stored until you archive or delete them. Items moved to <strong>Archive</strong> are automatically and permanently purged after 30 days.
             </p>
             <p>
-              <strong>No Model Training:</strong> We explicitly state that Vidhaan AI does NOT use your private prompt logs, legal questions, or brief annotations to train, fine-tune, or validate our own custom dense-sparse models. Your workspace remains entirely your own.
+              <strong>No Custom Model Training:</strong> Vidhaan AI does NOT use your private prompts, uploaded vault documents, or Research Canvas notes to train, fine-tune, or share with other users.
             </p>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-[#0f2942] dark:text-slate-105 border-b border-slate-200 dark:border-[#243242] pb-1 font-display">
-              4. Data Control & Deletion Rights
+              4. Data Control &amp; Deletion Rights
             </h2>
             <p>
-              We believe in complete user sovereignty over legal workspace data. You have the right to clear, retrieve, or delete your information at any time:
+              You retain full control over your research records and uploaded files:
             </p>
             <ul className="list-disc pl-6 space-y-1.5 text-xs">
-              <li><strong>Clear Chat History:</strong> You can wipe all chat threads, messages, and indexes from our databases by navigating to your <strong>Profile & Settings</strong> tab and selecting &quot;Clear Chat History&quot;.</li>
-              <li><strong>Delete Account:</strong> You can completely and permanently delete your user record and all associated history, notebook annotations, and session data by selecting &quot;Delete Account&quot;. This action is irreversible and wipes your credentials instantly.</li>
+              <li><strong>Individual Deletion:</strong> Deleting any thread, Research Canvas, vault, or uploaded file immediately deletes its database records, vector chunks, and underlying stored file.</li>
+              <li><strong>Clear Chat History:</strong> Wipe all chat threads and messages from <strong>Profile &amp; Settings</strong> via &quot;Clear Chat History&quot;.</li>
+              <li><strong>Permanent Account Deletion:</strong> Selecting &quot;Delete Account &amp; Data&quot; immediately deletes your user record, threads, Research Canvases, vaults, vector embeddings, and uploaded vault files.</li>
             </ul>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-[#0f2942] dark:text-slate-105 border-b border-slate-200 dark:border-[#243242] pb-1 font-display">
-              5. Data Security Standards
+              5. Access Isolation, Encryption &amp; Preview Security
             </h2>
             <p>
-              We maintain industry-standard security protocols to guard your credentials and workspace logs against unauthorized access, leakage, or loss. However, no database transmission or internet storage is 100% secure. Please protect your account credentials and sign out of public terminals.
+              All traffic uses HTTPS/TLS encryption in transit and managed database/object storage encryption at rest. Every API query enforces server-side user-UUID ownership checks so vaults, canvases, and threads remain isolated per account. Document previews use short-lived 60-second signed JWT tickets (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), and per-user rate limits protect service stability. Please protect your credentials and sign out on shared devices.
             </p>
           </section>
 

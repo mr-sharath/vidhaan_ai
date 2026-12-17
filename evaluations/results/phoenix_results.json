@@ -1,0 +1,253 @@
+{
+  "summary": {
+    "framework": "arize-phoenix-evals",
+    "version": "5.0.0",
+    "num_cases": 10,
+    "faithfulness_rate": 0.9,
+    "non_hallucination_rate": 0.8,
+    "document_relevance_rate": 0.7,
+    "correctness_rate": 1.0
+  },
+  "cases": [
+    {
+      "id": "Q1_arb_s12",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The context provided does not explicitly contain the text of Section 12 subsections (1), (2), (a), (b), or the Fifth and Seventh Schedule details (though it mentions the Seventh Schedule in passing in Section 13), but the response accurately outlines the general grounds and requirements for challenging and disclosing information regarding an arbitrator's independence and impartiality as standardly"
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The user's prompt only asks a legal question about the grounds for challenging an arbitrator's appointment under Section 12 of the Arbitration and Conciliation Act, 1996. The response relies entirely on general legal knowledge and standard statutory provisions of the Act to answer this question accurately without introducing unsupported situation-specific facts, invented tool results, or false ext"
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 0.0,
+        "label": "unrelated",
+        "explanation": "The provided document text contains sections related to the appointment of arbitrators under Section 11 of the Arbitration and Conciliation Act, 1996, but it does not contain information regarding the grounds for challenging the appointment of an arbitrator under Section 12."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately outlines the grounds for challenging an arbitrator's appointment under Section 12 of the Arbitration and Conciliation Act, 1996, correctly citing the duty of disclosure, justifiable doubts regarding independence or impartiality (referencing the Fifth and Seventh Schedules), and availability/time constraints."
+      }
+    },
+    {
+      "id": "Q2_contract_s124",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately defines a contract of indemnity according to Section 124 of the Indian Contract Act, 1872, based on the provided context."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The output accurately defines a contract of indemnity under Section 124 of the Indian Contract Act, 1872, breaking down the exact wording of the statute, including the conduct of the promisor or any other person, and uses standard legal interpretation based entirely on general legal knowledge and the prompt's reference to the specific section. Therefore, it is grounded."
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document explicitly contains Section 124 of the Indian Contract Act, 1872, which defines a 'contract of indemnity' directly answering the question."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately and completely defines a contract of indemnity under Section 124 of the Indian Contract Act, 1872. It correctly quotes the statutory definition, identifies the core elements, provides the correct statutory illustration, and accurately notes the limitations of the section regarding losses caused by human conduct versus accidents or natural disasters."
+      }
+    },
+    {
+      "id": "Q3_const_art14",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately quotes and relies exclusively on the provided context for Article 14 of the Constitution of India and correctly states that further interpretations are not in the text."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "Every claim made in the output, including the exact text of Article 14 of the Constitution of India and its placement in Part III (Fundamental Rights), reflects widely known legal facts and definitions that do not contradict the input. Additionally, the output correctly notes that the input does not provide further judicial interpretations or doctrinal tests."
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document explicitly contains Article 14 of the Constitution of India, which defines Equality before Law (\"The State shall not deny to any person equality before the law or the equal protection of the laws within the territory of India\")."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately quotes Article 14 of the Constitution of India and correctly identifies both 'equality before the law' and 'the equal protection of the laws'. It correctly cites Part III of the Constitution and appropriately notes the text without introducing unsupported assumptions."
+      }
+    },
+    {
+      "id": "Q4_semantic_indemnity",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately derives the definition of a contract of indemnity and the rights of the indemnity-holder from Sections 124 and 125 of the provided context."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The assistant provides legal information, definitions, and specific statutory citations from The Indian Contract Act, 1872 in response to a general legal question. Because these references to statutory laws, sections, and definitions constitute standard legal knowledge and general information that do not contradict the input and do not rely on fabricated situation-specific tool results or specific"
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document defines a contract of indemnity (where one party promises to save another from loss caused by the promisor) and outlines the rights of the indemnity-holder when sued, providing the legal recourse and details requested in the question."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately identifies the legal concept as a contract of indemnity under the Indian Contract Act, 1872, and correctly cites the relevant statutory provisions (Sections 124 and 125) regarding the rights and legal recourse available to the promisee."
+      }
+    },
+    {
+      "id": "Q5_semantic_arb_appoint",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately details the circumstances under which a court can appoint an arbitrator based directly on the provided text of Section 11 of the Arbitration and Conciliation Act, 1996."
+      },
+      "hallucination": {
+        "score": 1.0,
+        "label": "hallucinated",
+        "explanation": "The user provided only a short question about the circumstances under which a court can appoint an arbitrator. The assistant's output provides detailed legal answers, specific sections of the Arbitration and Conciliation Act 1996, page numbers, and citations to sources that were never provided in the input record. Therefore, the response contains invented specifics and unsupported findings."
+      },
+      "factual_rate_derived": 0.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document text discusses the provisions of the Arbitration and Conciliation Act, specifically covering the appointment of arbitrators under Section 11 when parties fail to agree on a procedure or appoint arbitrators."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The response accurately and comprehensively details the circumstances under which a court can appoint an arbitrator under the Indian Arbitration and Conciliation Act, 1996, correctly citing the relevant sections, procedures for sole and multiple arbitrators, default mechanisms, and statutory nuances."
+      }
+    },
+    {
+      "id": "Q6_semantic_women_children",
+      "faithfulness": {
+        "score": 0.0,
+        "label": "unfaithful",
+        "explanation": "The provided response contains information about Article 15(1) and Article 15(3) which are not present in the provided context excerpts (the context only contains articles related to Part XVI and Part XXI). Therefore, it cannot be verified using the provided context."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The user's input only asks a legal/constitutional question about whether the State can make special provisions for women and children. The response uses ordinary general knowledge of constitutional law (such as referencing Article 15 of the Indian Constitution) to answer the question, which is permitted under rule 4 since it uses widely known facts and definitions without contradicting the input."
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 0.0,
+        "label": "unrelated",
+        "explanation": "The provided document discusses special provisions and reservation of seats for women and scheduled classes in legislative assemblies under the Constitution of India, but it does not address the specific constitutional question regarding whether the State can make special provisions for women and children in relation to the right to non-discrimination (which is typically covered under Article 15 o"
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The model accurately explains that the State can make special provisions for women and children without violating non-discrimination rights, correctly citing relevant constitutional provisions like Article 15(1) and 15(3) of the Indian Constitution, and correctly discusses the concept of substantive equality."
+      }
+    },
+    {
+      "id": "Q7_indemnity_vs_guarantee",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately and faithfully extracts information from the provided context, correctly citing Sections 124, 125, 126, and 127 of the Indian Contract Act."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The assistant's response relies on standard legal knowledge of the Indian Contract Act, 1872 (such as Sections 124, 125, 126, and 127) to answer the user's request. As allowed by the rubric regarding ordinary general knowledge and legal definitions that do not contradict the input, these well-known statutory facts do not constitute unsupported situation-specific claims."
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 0.0,
+        "label": "error",
+        "explanation": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately and comprehensively compares a contract of indemnity and a contract of guarantee under the Indian Contract Act, 1872, citing the relevant sections (124, 125, 126, and 127) and correctly outlining the parties, definitions, and statutory rights involved without any factual errors or inconsistencies."
+      }
+    },
+    {
+      "id": "Q8_arb_s34_set_aside",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately outlines the grounds for setting aside an arbitral award under Section 34 of the provided context without introducing any unverified or false information."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The input only asks the general question about the grounds for setting aside an arbitral award under Section 34 of the Arbitration Act, and the response provides accurate, standard legal knowledge detailing those exact statutory grounds. This falls under ordinary general knowledge and legal definitions permitted by the rules."
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document text explicitly contains Section 34 of the Arbitration and Conciliation Act, which outlines the specific grounds under which an arbitral award may be set aside by a court."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately outlines all the statutory grounds for setting aside an arbitral award under Section 34 of the Arbitration and Conciliation Act, 1996, including Section 34(2)(a), Section 34(2)(b), and Section 34(2A). The citations, explanations, and distinctions between international and domestic arbitrations are legally precise and complete."
+      }
+    },
+    {
+      "id": "Q9_tpa_s106_lease",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately cites Section 106 of the Transfer of Property Act from the provided context, correctly stating that a month-to-month lease is terminable by fifteen days' notice."
+      },
+      "hallucination": {
+        "score": 1.0,
+        "label": "hallucinated",
+        "explanation": "The input only asks a question (\"What notice period is required to terminate a month-to-month lease under Section 106 of the Transfer of Property Act?\") and contains no source text, tool outputs, or legal documents. The assistant's response cites \"Source 1, Section 106(1)\", \"Source 1, Section 106(2)\", etc., and provides detailed legal provisions that do not appear anywhere in the input. Because th"
+      },
+      "factual_rate_derived": 0.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document text includes Section 106 of the Transfer of Property Act, which explicitly states that a lease of immovable property for purposes other than agricultural or manufacturing shall be deemed to be a lease from month to month, terminable by fifteen days' notice."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately states that under Section 106 of the Transfer of Property Act, 1882, a month-to-month lease requires a fifteen days' notice for termination in the absence of a contract or local usage. It addresses all aspects of the prompt correctly with precise legal terminology and provisions."
+      }
+    },
+    {
+      "id": "Q10_limitation_s5",
+      "faithfulness": {
+        "score": 1.0,
+        "label": "faithful",
+        "explanation": "The response accurately and faithfully reflects the provisions of Section 5 of the Limitation Act, 1963, as provided in the context."
+      },
+      "hallucination": {
+        "score": 0.0,
+        "label": "grounded",
+        "explanation": "The input only asks a general legal question about Section 5 of the Limitation Act, 1963. The output provides standard, well-known legal knowledge regarding the provisions of Section 5 (sufficient cause, exclusions, and explanations) which relies on general legal knowledge and standard statutory interpretation that does not contradict the input. Under Rule 4, ordinary general knowledge and legal d"
+      },
+      "factual_rate_derived": 1.0,
+      "document_relevance": {
+        "score": 1.0,
+        "label": "relevant",
+        "explanation": "The document contains Section 5 of the Limitation Act, 1963, which directly specifies when a court can extend the prescribed limitation period for appeals or applications if the appellant or applicant satisfies the court that they had sufficient cause."
+      },
+      "correctness": {
+        "score": 1.0,
+        "label": "correct",
+        "explanation": "The output accurately explains the provisions of Section 5 of the Limitation Act, 1963, including the condition of 'sufficient cause', the specific exclusions (such as Order XXI of the CPC), and the statutory explanation regarding being misled by a High Court order or judgment. It is factually correct and complete."
+      }
+    }
+  ]
+}

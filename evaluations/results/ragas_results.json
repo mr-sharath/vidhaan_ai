@@ -1,0 +1,85 @@
+{
+  "summary": {
+    "framework": "ragas",
+    "version": "0.4.4",
+    "judge_model": "groq:openai/gpt-oss-120b (Q1-Q8), groq:openai/gpt-oss-20b (Q9-Q10)",
+    "embedding_model": "gemini-embedding-001 (768d)",
+    "num_cases": 10,
+    "context_precision": 0.95,
+    "context_recall": 0.85,
+    "faithfulness": 0.6129,
+    "answer_relevancy": 0.8527
+  },
+  "cases": [
+    {
+      "id": "Q1_arb_s12",
+      "context_precision": 1.0,
+      "context_recall": 0.5,
+      "faithfulness": 0.75,
+      "answer_relevancy": 0.8076
+    },
+    {
+      "id": "Q2_contract_s124",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.625,
+      "answer_relevancy": 0.9904
+    },
+    {
+      "id": "Q3_const_art14",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.6667,
+      "answer_relevancy": 0.8316
+    },
+    {
+      "id": "Q4_semantic_indemnity",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.7778,
+      "answer_relevancy": 0.605
+    },
+    {
+      "id": "Q5_semantic_arb_appoint",
+      "context_precision": 0.5,
+      "context_recall": 1.0,
+      "faithfulness": 0.5625,
+      "answer_relevancy": 0.7816
+    },
+    {
+      "id": "Q6_semantic_women_children",
+      "context_precision": 1.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.1,
+      "answer_relevancy": 0.8285
+    },
+    {
+      "id": "Q7_indemnity_vs_guarantee",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.8333,
+      "answer_relevancy": 0.9491
+    },
+    {
+      "id": "Q8_arb_s34_set_aside",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.2857,
+      "answer_relevancy": 0.9445
+    },
+    {
+      "id": "Q9_tpa_s106_lease",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.7778,
+      "answer_relevancy": 0.8864
+    },
+    {
+      "id": "Q10_limitation_s5",
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.75,
+      "answer_relevancy": 0.9023
+    }
+  ]
+}

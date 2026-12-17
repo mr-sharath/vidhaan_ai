@@ -96,6 +96,7 @@ export function ChatFooter({
                   onMouseDown={(e) => {
                     e.preventDefault();
                     setAugmentedMode(false);
+                    setSelectedKbId('none');
                     setShowModeDropdown(false);
                   }}
                 >
@@ -111,11 +112,19 @@ export function ChatFooter({
         <div className="relative shrink-0 flex items-center mr-2 border-r border-slate-200 dark:border-[#2c2c2c] pr-2">
           <select
             value={selectedKbId}
-            onChange={(e) => setSelectedKbId(e.target.value)}
+            onChange={(e) => {
+              const nextKbId = e.target.value;
+              setSelectedKbId(nextKbId);
+              if (nextKbId !== 'none') {
+                setAugmentedMode(true);
+              }
+            }}
             className="appearance-none bg-white dark:bg-[#121212] hover:bg-slate-100 dark:hover:bg-[#252525] border border-slate-200 dark:border-[#2c2c2c] rounded-lg pl-2 pr-6 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer focus:outline-none focus:ring-0 leading-tight transition-colors shadow-3xs"
-            title="Select Custom Knowledge Base Vault"
+            title="Select Custom Knowledge Vault (automatically enables RAG Mode)"
           >
-            <option value="none">📁 Public Knowledge Only</option>
+            <option value="none">
+              {augmentedMode ? '📁 Public Knowledge Only' : '📁 No Vault (Direct LLM)'}
+            </option>
             {kbs
               .filter((k) => k.status === 'ready')
               .map((k) => (
@@ -167,9 +176,11 @@ export function ChatFooter({
         <div className="flex items-center gap-1 shrink-0 text-center sm:text-right">
           <span className="text-[#f57c00] font-bold shrink-0">Engine:</span>
           <span>
-            {augmentedMode
-              ? 'Augmented RAG (Grounded)'
-              : 'Direct LLM (Parametric)'}
+            {selectedKbId !== 'none'
+              ? 'Vault RAG (Grounded)'
+              : augmentedMode
+                ? 'Augmented RAG (Grounded)'
+                : 'Direct LLM (Parametric)'}
           </span>
         </div>
       </div>

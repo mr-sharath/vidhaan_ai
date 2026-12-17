@@ -49,6 +49,7 @@ class User(Base):
     threads = relationship("ChatThread", back_populates="user", cascade="all, delete-orphan")
     citations = relationship("NotebookCitation", back_populates="user", cascade="all, delete-orphan")
     custom_kbs = relationship("CustomKnowledgeBase", back_populates="user", cascade="all, delete-orphan")
+    research_notebooks = relationship("ResearchNotebook", back_populates="user", cascade="all, delete-orphan")
 
 class ChatThread(Base):
     __tablename__ = 'chat_threads'
@@ -58,6 +59,8 @@ class ChatThread(Base):
     title = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     is_pinned = Column(Boolean, default=False, nullable=False)
+    is_archived = Column(Boolean, default=False, nullable=False)
+    archived_at = Column(DateTime, nullable=True)
     
     user = relationship("User", back_populates="threads")
     messages = relationship("ChatMessage", back_populates="thread", cascade="all, delete-orphan")
@@ -90,6 +93,39 @@ class NotebookCitation(Base):
     
     user = relationship("User", back_populates="citations")
 
+class ResearchNotebook(Base):
+    __tablename__ = 'research_notebooks'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    title = Column(String, nullable=False)
+    topic_type = Column(String, default="general", nullable=False)  # 'general' | 'legal' | 'news' | 'academic'
+    description = Column(Text, nullable=True)
+    canvas_content = Column(Text, default="", nullable=False)
+    is_archived = Column(Boolean, default=False, nullable=False)
+    archived_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    user = relationship("User", back_populates="research_notebooks")
+    clips = relationship("ResearchClip", back_populates="notebook", cascade="all, delete-orphan")
+
+class ResearchClip(Base):
+    __tablename__ = 'research_clips'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    notebook_id = Column(UUID(as_uuid=True), ForeignKey('research_notebooks.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    clip_type = Column(String, default="note", nullable=False)  # 'response' | 'citation' | 'note' | 'link' | 'vault_excerpt'
+    title = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    source_meta = Column(JSONB, default=dict, nullable=True)
+    tags = Column(JSONB, default=list, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    notebook = relationship("ResearchNotebook", back_populates="clips")
+
 class CustomKnowledgeBase(Base):
     __tablename__ = 'custom_knowledge_bases'
     
@@ -98,6 +134,8 @@ class CustomKnowledgeBase(Base):
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     status = Column(String, default="processing", nullable=False)  # 'processing', 'ready', 'failed'
+    is_archived = Column(Boolean, default=False, nullable=False)
+    archived_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     
     user = relationship("User", back_populates="custom_kbs")
@@ -155,6 +193,12 @@ def init_db():
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE;",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS rate_limit_rpm INTEGER DEFAULT 20;",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS rate_limit_rph INTEGER DEFAULT 200;",
+            "ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE;",
+            "ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP NULL;",
+            "ALTER TABLE research_notebooks ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE;",
+            "ALTER TABLE research_notebooks ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP NULL;",
+            "ALTER TABLE custom_knowledge_bases ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE;",
+            "ALTER TABLE custom_knowledge_bases ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP NULL;",
         ]:
             try:
                 conn.execute(text(col_sql))

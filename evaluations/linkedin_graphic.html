@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1600px;
+    height: 900px;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+    background: #071120;
+    color: #f8fafc;
+  }
+  .canvas {
+    position: relative;
+    width: 1600px;
+    height: 900px;
+    padding: 46px 56px 38px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background:
+      radial-gradient(900px 520px at 14% 12%, rgba(245, 158, 11, 0.11), transparent 60%),
+      radial-gradient(820px 540px at 88% 85%, rgba(16, 185, 129, 0.10), transparent 60%),
+      linear-gradient(155deg, #071120 0%, #0b1930 55%, #071324 100%);
+  }
+  .grid-overlay {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+  .top-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 12px #f59e0b;
+  }
+  .site-tag {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 15px;
+    font-weight: 600;
+    color: #94a3b8;
+    letter-spacing: 0.04em;
+  }
+  .hero {
+    position: relative;
+    z-index: 2;
+    margin-top: 6px;
+  }
+  .hero h1 {
+    font-size: 50px;
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+  }
+  .hero h1 span.accent {
+    background: linear-gradient(90deg, #fbbf24 0%, #fb7185 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    margin-top: 10px;
+    font-size: 19px;
+    color: #94a3b8;
+    font-weight: 450;
+  }
+  .main-grid {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 24px;
+    flex: 1;
+    margin: 24px 0 20px 0;
+  }
+  .panel {
+    background: rgba(15, 29, 52, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 22px;
+    padding: 28px 32px;
+    box-shadow: 0 20px 50px rgba(2, 6, 23, 0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .panel-title {
+    font-size: 18px;
+    font-weight: 750;
+    color: #e2e8f0;
+    letter-spacing: -0.01em;
+  }
+  .panel-sub {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .bar-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .bar-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 750;
+    color: #f8fafc;
+  }
+  .bar-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: "SF Mono", Menlo, monospace;
+  }
+  .bar-score {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 24px;
+    font-weight: 800;
+  }
+  .track {
+    width: 100%;
+    height: 22px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 999px;
+    overflow: hidden;
+    padding: 2px;
+  }
+  .fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+  .bar-desc {
+    font-size: 13.5px;
+    color: #94a3b8;
+  }
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .mini-card {
+    flex: 1;
+    background: rgba(15, 29, 52, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 18px;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  .mini-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mini-label {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #fbbf24;
+  }
+  .mini-chip {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+    font-family: "SF Mono", Menlo, monospace;
+  }
+  .mini-stat {
+    font-size: 28px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+  }
+  .mini-desc {
+    font-size: 13.5px;
+    line-height: 1.42;
+    color: #94a3b8;
+  }
+  .footer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    padding-top: 16px;
+  }
+  .takeaway {
+    font-size: 15px;
+    color: #cbd5e1;
+    font-weight: 550;
+  }
+  .takeaway strong {
+    color: #fbbf24;
+  }
+  .version {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 13px;
+    color: #64748b;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="grid-overlay"></div>
+
+  <div class="top-bar">
+    <div class="brand-pill"><span class="dot"></span> Vidhaan AI · 7-Framework Eval Audit</div>
+    <div class="site-tag">vidhaanai.online</div>
+  </div>
+
+  <div class="hero">
+    <h1>Same Legal Answers. <span class="accent">38-Point Score Gap.</span></h1>
+    <p>Benchmarking the exact same 10 Indian statutory AI replies across 7 evaluation &amp; observability platforms</p>
+  </div>
+
+  <div class="main-grid">
+    <div class="panel">
+      <div>
+        <div class="panel-header">
+          <div class="panel-title">Faithfulness / Groundedness on Identical Outputs</div>
+          <div class="panel-sub">n = 10 Statutory Queries</div>
+        </div>
+
+        <div class="bars">
+          <div class="bar-row">
+            <div class="bar-meta">
+              <div class="bar-name">DeepEval <span class="bar-badge" style="background:rgba(16,185,129,.15);color:#34d399;">No Contradiction</span></div>
+              <div class="bar-score" style="color:#34d399;">99.3%</div>
+            </div>
+            <div class="track"><div class="fill" style="width:99.3%;background:linear-gradient(90deg,#059669,#34d399);"></div></div>
+            <div class="bar-desc">Did the AI invent fake laws or contradict context? Almost zero violations.</div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-meta">
+              <div class="bar-name">Arize Phoenix <span class="bar-badge" style="background:rgba(45,212,191,.15);color:#2dd4bf;">100% Legal Correctness</span></div>
+              <div class="bar-score" style="color:#2dd4bf;">90.0%</div>
+            </div>
+            <div class="track"><div class="fill" style="width:90%;background:linear-gradient(90deg,#0d9488,#2dd4bf);"></div></div>
+            <div class="bar-desc">Judged overall legal correctness (100%) and faithfulness templates (90%).</div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-meta">
+              <div class="bar-name">TruLens <span class="bar-badge" style="background:rgba(251,191,36,.15);color:#fbbf24;">Sentence Proof</span></div>
+              <div class="bar-score" style="color:#fbbf24;">78.7%</div>
+            </div>
+            <div class="track"><div class="fill" style="width:78.7%;background:linear-gradient(90deg,#d97706,#fbbf24);"></div></div>
+            <div class="bar-desc">Audited sentence-level attribution; caught subtle missing sub-schedule details.</div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-meta">
+              <div class="bar-name">RAGAS <span class="bar-badge" style="background:rgba(251,146,60,.15);color:#fb923c;">Strict Verbatim NLI</span></div>
+              <div class="bar-score" style="color:#fb923c;">61.3%</div>
+            </div>
+            <div class="track"><div class="fill" style="width:61.3%;background:linear-gradient(90deg,#ea580c,#fb923c);"></div></div>
+            <div class="bar-desc">Penalized helpful framing sentences not written word-for-word inside snippets.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="mini-card">
+        <div class="mini-top">
+          <span class="mini-label">ranx · Retrieval Math</span>
+          <span class="mini-chip">p &lt; 0.05 Lift</span>
+        </div>
+        <div class="mini-stat">60% &rarr; 90% #1 Hit</div>
+        <div class="mini-desc">Even on a healthy database, FlashRank reranking lifted #1 statute match from 60% to 90% (100% in top 3).</div>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-top">
+          <span class="mini-label">Promptfoo · CI Gate</span>
+          <span class="mini-chip">22 Seconds</span>
+        </div>
+        <div class="mini-stat">100% Pass (12/12)</div>
+        <div class="mini-desc">Verified exact statutory regex, prompt-injection defense, and saying &ldquo;I don&rsquo;t know&rdquo; on missing laws.</div>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-top">
+          <span class="mini-label">Langfuse · Telemetry</span>
+          <span class="mini-chip">3-Span Traces</span>
+        </div>
+        <div class="mini-stat">Search &rarr; Guard &rarr; LLM</div>
+        <div class="mini-desc">Unified cross-framework scores onto every trace so silent retrieval drops are caught in production.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="takeaway"><strong>Takeaway:</strong> Never celebrate a single 99% score — measure retrieval, test refusals, and inspect the rubric.</div>
+    <div class="version">Vidhaan AI v0.3.2 &middot; Indian Statutory Legal RAG</div>
+  </div>
+</div>
+</body>
+</html>

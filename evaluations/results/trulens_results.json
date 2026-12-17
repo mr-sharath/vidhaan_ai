@@ -1,0 +1,113 @@
+{
+  "summary": {
+    "framework": "trulens",
+    "version": "2.17.2",
+    "session_db": "/Users/sharathreddy/Downloads/Projects/vidhaan_ai/evaluations/results/trulens_session.sqlite",
+    "num_cases": 10,
+    "context_relevance": 0.9333,
+    "groundedness": 0.7867,
+    "answer_relevance": 1.0
+  },
+  "cases": [
+    {
+      "id": "Q1_arb_s12",
+      "context_relevance": 1.0,
+      "groundedness": 0.1667,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: Relevance to user query on a scale of 0 to 3, where 3 represents high relevance directly addressing the query.\\nSupporting Evidence: The search text explicitly lists the statutory grounds for challenging an arbitrator under the Arbitration and Conciliation Act, directly answering the user query.'}",
+        "groundedness": "{'reasons': [{'criteria': 'Under Section 12 of the Arbitration and Conciliation Act, 1996, a person approached in connection with their possible appointment as an arbitrator must disclose in writing any circumstances that are likely to give rise to justifiable doubts as to their independence or impartiality, or that are likely to affect their ability to devote sufficient time to complete the arbit"
+      }
+    },
+    {
+      "id": "Q2_contract_s124",
+      "context_relevance": 1.0,
+      "groundedness": 0.8182,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: Relevance to the user query on a scale of 0 to 3, where 3 indicates high relevance by directly answering the query.\\nSupporting Evidence: The search result provides the exact statutory text of Section 124 of the Indian Contract Act, 1872, defining a contract of indemnity along with an illustration.'}",
+        "groundedness": "{'reasons': [{'criteria': 'Under **Section 124 of the Indian Contract Act, 1872**, a \"contract of indemnity\" is defined as a contract by which one party promises to save the other from loss caused to him by the conduct of the promisor himself, or by the conduct of any other person.', 'supporting_evidence': 'Criteria: Under **Section 124 of the Indian Contract Act, 1872**, a \"contract of indemnity\""
+      }
+    },
+    {
+      "id": "Q3_const_art14",
+      "context_relevance": 1.0,
+      "groundedness": 1.0,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': \"Criteria: Relevance of the search result to the user query on a scale of 0 to 3.\\nSupporting Evidence: The search result provides the exact text of Article 14 of the Constitution of India, directly answering the query about the definition of 'Equality before Law'.\"}",
+        "groundedness": "{'reasons': [{'criteria': 'Under Article 14 of the Constitution of India, the State is prohibited from denying to any person \"equality before the law\" or \"the equal protection of the laws\" within the territory of India.', 'supporting_evidence': 'Criteria: Under Article 14 of the Constitution of India, the State is prohibited from denying to any person \"equality before the law\" or \"the equal protec"
+      }
+    },
+    {
+      "id": "Q4_semantic_indemnity",
+      "context_relevance": 1.0,
+      "groundedness": 1.0,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': \"Criteria: Relevance of the search result to the user query regarding the legal recourse for a contract of indemnity, evaluated on a scale of 0 to 3.\\nSupporting Evidence: The search result directly provides the legal definition under Section 124 and the specific legal recourses/rights under Section 125 of the Indian Contract Act, 1872, completely answering the user's query.\"}",
+        "groundedness": "{'reasons': [{'criteria': '**Direct Answer**\\nWhen a party (the promisor) makes a contract of indemnity to save another party (the promisee) from loss caused by the conduct of the promisor or any other person, the promisee\u2014acting within the scope of their authority\u2014is entitled to recover specific categories of payments from the promisor under the law.', 'supporting_evidence': 'Criteria: **Direct A"
+      }
+    },
+    {
+      "id": "Q5_semantic_arb_appoint",
+      "context_relevance": 1.0,
+      "groundedness": 0.8333,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: Relevance of the search result to the user query on court appointment of an arbitrator when parties fail to agree on a procedure, scored from 0 to 3.\\nSupporting Evidence: The search result provides Section 11 of the Arbitration and Conciliation Act, 1996, directly detailing the statutory provisions and specific circumstances where a court can intervene to appoint an arbitrat",
+        "groundedness": "{'reasons': [{'criteria': '**Direct Answer**\\n\\nUnder Section 11 of the Arbitration and Conciliation Act, 1996, if parties fail to agree on an appointment procedure or fail to appoint an arbitrator, the Supreme Court, the High Court, or any person or institution designated by such Court may make the appointment upon a request by a party.', 'supporting_evidence': 'Criteria: **Direct Answer**\\n\\nUnd"
+      }
+    },
+    {
+      "id": "Q6_semantic_women_children",
+      "context_relevance": 0.6667,
+      "groundedness": 0.1111,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: The search result has medium relevance to the user query. It contains some information related to the query (women in Legislative Assemblies) but is not enough to fully answer the core legal question regarding non-discrimination and special provisions.\\nSupporting Evidence: The query asks if special provisions for women and children violate non-discrimination. The results men",
+        "groundedness": "{'reasons': [{'criteria': 'The State can constitutionally make special provisions for women and children without violating the right to non-discrimination.', 'supporting_evidence': 'Criteria: The State can constitutionally make special provisions for women and children without violating the right to non-discrimination.\\nSupporting Evidence: NOTHING FOUND', 'score': 0.0}, {'criteria': 'Under consti"
+      }
+    },
+    {
+      "id": "Q7_indemnity_vs_guarantee",
+      "context_relevance": 0.6667,
+      "groundedness": 0.9375,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: Relevance of the search result to the user query on a scale of 0 to 3.\\nSupporting Evidence: Provides statutory definitions for both Contract of Indemnity and Contract of Guarantee under the Indian Contract Act, but lacks a direct comparative analysis.'}",
+        "groundedness": "{'reasons': [{'criteria': 'Under THE INDIAN CONTRACT ACT, 1872, a contract of indemnity and a contract of guarantee are distinct legal concepts defined under Chapter VIII of the Act.', 'supporting_evidence': 'Criteria: Under THE INDIAN CONTRACT ACT, 1872, a contract of indemnity and a contract of guarantee are distinct legal concepts defined under Chapter VIII of the Act.\\nSupporting Evidence: CHA"
+      }
+    },
+    {
+      "id": "Q8_arb_s34_set_aside",
+      "context_relevance": 1.0,
+      "groundedness": 1.0,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: Relevance of the search result in providing grounds to set aside an arbitral award under Section 34 of the Arbitration Act.\\nSupporting Evidence: The search result contains the exact text of Section 34 of the Arbitration and Conciliation Act, 1996, explicitly listing all statutory grounds under sub-section (2) and sub-section (2A), thereby directly and fully answering the use",
+        "groundedness": "{'reasons': [{'criteria': 'Under Section 34 of *The Arbitration and Conciliation Act, 1996*, an arbitral award may be set aside by a Court only if the applicant establishes specific statutory grounds under sub-section (2) or sub-section (2A), or if the Court finds certain public policy or arbitrability violations.', 'supporting_evidence': 'Criteria: Under Section 34 of *The Arbitration and Concili"
+      }
+    },
+    {
+      "id": "Q9_tpa_s106_lease",
+      "context_relevance": 1.0,
+      "groundedness": 1.0,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': \"Criteria: Relevance to user query on a scale of 0 to 3\\nSupporting Evidence: The search result provides the exact text of Section 106(1) of the Transfer of Property Act, stating that a month-to-month lease is terminable by fifteen days' notice, directly answering the query.\"}",
+        "groundedness": "{'reasons': [{'criteria': 'Under Section 106 of the Transfer of Property Act, 1882, a lease of immovable property for any purpose other than agricultural or manufacturing purposes (which includes a month-to-month lease, in the absence of a contract or local law or usage to the contrary) is terminable by **fifteen days\u2019 notice** [Source 1, Section 106(1)].', 'supporting_evidence': 'Criteria: Under "
+      }
+    },
+    {
+      "id": "Q10_limitation_s5",
+      "context_relevance": 1.0,
+      "groundedness": 1.0,
+      "answer_relevance": 1.0,
+      "reasons": {
+        "context_relevance": "{'reason': 'Criteria: Relevance to user query regarding Section 5 of the Limitation Act, 1963.\\nSupporting Evidence: The search result contains the exact text and conditions of Section 5 regarding the extension of the limitation period.'}",
+        "groundedness": "{'reasons': [{'criteria': 'Under Section 5 of the Limitation Act, 1963, a court may admit an appeal or an application after the prescribed period if the appellant or the applicant satisfies the court that they had sufficient cause for not preferring the appeal or making the application within that period.', 'supporting_evidence': 'Criteria: Under Section 5 of the Limitation Act, 1963, a court may "
+      }
+    }
+  ]
+}

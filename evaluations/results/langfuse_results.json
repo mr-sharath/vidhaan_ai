@@ -1,0 +1,60 @@
+{
+  "framework": "langfuse",
+  "version": "5.3.0",
+  "status": "uploaded",
+  "auth_verified": true,
+  "host": "https://cloud.langfuse.com",
+  "dataset_name": "vidhaan-ai-legal-rag-v0.3.2",
+  "traces_logged": 12,
+  "sample_trace_url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/af154c6cecbd05b0cdb8028cdb92d20c",
+  "trace_urls": [
+    {
+      "id": "Q1_arb_s12",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/af154c6cecbd05b0cdb8028cdb92d20c"
+    },
+    {
+      "id": "Q2_contract_s124",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/29335376537591673259aa127be8ea4b"
+    },
+    {
+      "id": "Q3_const_art14",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/1919bd1ea6b523897761057810bed05d"
+    },
+    {
+      "id": "Q4_semantic_indemnity",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/c54a3421bc5973287e2be336183e306e"
+    },
+    {
+      "id": "Q5_semantic_arb_appoint",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/9913cd58d403e1e8753ff6b8e243f317"
+    },
+    {
+      "id": "Q6_semantic_women_children",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/19449c377ea194299d1747bde9b5e660"
+    },
+    {
+      "id": "Q7_indemnity_vs_guarantee",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/a97d5658fb2dd713b73a6e80a107fa9e"
+    },
+    {
+      "id": "Q8_arb_s34_set_aside",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/25d531bb63c8458c5d0f33d5cca931a5"
+    },
+    {
+      "id": "Q9_tpa_s106_lease",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/5de58643f45f88d37d174a8dde7f16ad"
+    },
+    {
+      "id": "Q10_limitation_s5",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/ff20d261bd7f05e797b0e5d9ad9f34e4"
+    },
+    {
+      "id": "Q11_oos_income_tax",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/8da427ae4f8c6e647607927221f48343"
+    },
+    {
+      "id": "Q12_oos_bnss",
+      "url": "https://cloud.langfuse.com/project/cmxq4x7y402f8ad0illcmwbhw/traces/e6310659ebb36f4c2e1f54b811817172"
+    }
+  ]
+}
