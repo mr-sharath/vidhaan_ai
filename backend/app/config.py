@@ -7,12 +7,12 @@ load_dotenv(dotenv_path=os.path.join(os.path.dirname(os.path.dirname(__file__)),
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/postgres"
-    LLM_PROVIDER: str = "gemini"  # "gemini" (unified primary) | "groq"
+    LLM_PROVIDER: str = "gemini"  # "gemini" | "openrouter" | "groq"
     GEMINI_API_KEY: str = "your_gemini_api_key_here"
     GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
     GROQ_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
-    OPENROUTER_MODEL: str = "openai/gpt-oss-120b"
+    OPENROUTER_MODEL: str = "google/gemini-2.5-flash"
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 

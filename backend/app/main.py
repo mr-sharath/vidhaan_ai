@@ -1242,9 +1242,12 @@ def _is_openrouter_configured() -> bool:
     return bool(settings.OPENROUTER_API_KEY and settings.OPENROUTER_API_KEY != "sk-or-your_openrouter_key_here")
 
 def _llm_provider_order() -> List[str]:
-    if (settings.LLM_PROVIDER or "gemini").strip().lower() == "groq":
+    pref = (settings.LLM_PROVIDER or "gemini").strip().lower()
+    if pref == "openrouter":
+        return ["openrouter", "groq", "gemini"]
+    if pref == "groq":
         return ["groq", "openrouter", "gemini"]
-    return ["gemini", "groq", "openrouter"]
+    return ["gemini", "openrouter", "groq"]
 
 def _run_short_completion(system_msg: str, user_prompt: str, max_tokens: int = 100, temperature: float = 0.1) -> Optional[str]:
     """Runs a short non-streaming completion across configured providers in priority order."""

@@ -40,7 +40,16 @@ def _embed_via_openrouter(text: str) -> List[float]:
 
 
 def _embed_gemini_2(text: str) -> List[float]:
-    """Generate 768d gemini-embedding-2 vector with OpenRouter fallback if Gemini fails."""
+    """Generate 768d gemini-embedding-2 vector via configured primary provider with fallback."""
+    prefer_openrouter = (settings.LLM_PROVIDER or "").strip().lower() == "openrouter"
+    or_key = (os.getenv("OPENROUTER_API_KEY", "") or settings.OPENROUTER_API_KEY or "").strip()
+
+    if prefer_openrouter and or_key:
+        try:
+            return _embed_via_openrouter(text)
+        except Exception as e:
+            print(f"Error generating embedding via OpenRouter primary: {e}")
+
     if _is_api_key_valid() and client is not None:
         try:
             response = client.models.embed_content(
@@ -52,11 +61,13 @@ def _embed_gemini_2(text: str) -> List[float]:
         except Exception as e:
             print(f"Error generating embedding via Gemini API (falling back to OpenRouter): {e}")
 
-    try:
-        return _embed_via_openrouter(text)
-    except Exception as e:
-        print(f"Error generating embedding via OpenRouter fallback: {e}")
-        return [0.0] * 768
+    if not prefer_openrouter:
+        try:
+            return _embed_via_openrouter(text)
+        except Exception as e:
+            print(f"Error generating embedding via OpenRouter fallback: {e}")
+
+    return [0.0] * 768
 
 
 def get_embedding(text: str) -> List[float]:

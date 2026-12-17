@@ -2,9 +2,140 @@
 Pydantic-validated RAG guardrails, multi-turn query contextualization,
 retrieval grading, and grounded prompt construction.
 """
-from typing import List, Dict, Any, Literal, Optional
+from typing import List, Dict, Any, Literal, Optional, Type
+import json
+import re
+import time
+import requests
 from pydantic import BaseModel, Field
 from app.config import settings
+
+
+def _is_gemini_configured() -> bool:
+    return bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here")
+
+
+def _is_openrouter_configured() -> bool:
+    return bool(settings.OPENROUTER_API_KEY and settings.OPENROUTER_API_KEY != "sk-or-your_openrouter_key_here")
+
+
+def _is_groq_configured() -> bool:
+    return bool(settings.GROQ_API_KEY and settings.GROQ_API_KEY != "gsk_your_groq_api_key_here")
+
+
+def _provider_order() -> List[str]:
+    pref = (settings.LLM_PROVIDER or "gemini").strip().lower()
+    if pref == "openrouter":
+        return ["openrouter", "groq", "gemini"]
+    if pref == "groq":
+        return ["groq", "openrouter", "gemini"]
+    return ["gemini", "openrouter", "groq"]
+
+
+def _strip_json_fences(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    return cleaned.strip()
+
+
+def _generate_llm_response(
+    prompt: str,
+    schema: Optional[Type[BaseModel]] = None,
+    temperature: float = 0.0,
+    max_tokens: int = 1024,
+) -> Optional[str]:
+    """Executes text or JSON-schema completion across OpenRouter/Gemini/Groq in priority order."""
+    json_prompt = prompt
+    if schema is not None:
+        json_prompt = (
+            f"{prompt}\n\n"
+            f"Return ONLY valid JSON matching this schema:\n"
+            f"{json.dumps(schema.model_json_schema())}"
+        )
+
+    for provider in _provider_order():
+        if provider == "openrouter" and _is_openrouter_configured():
+            try:
+                body: Dict[str, Any] = {
+                    "model": settings.OPENROUTER_MODEL,
+                    "messages": [{"role": "user", "content": json_prompt if schema else prompt}],
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                }
+                if schema is not None:
+                    body["response_format"] = {"type": "json_object"}
+                resp = requests.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    json=body,
+                    headers={
+                        "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
+                        "Content-Type": "application/json",
+                    },
+                    timeout=30,
+                )
+                if resp.status_code == 200:
+                    val = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+                    if val and val.strip():
+                        return _strip_json_fences(val) if schema else val.strip()
+                else:
+                    print(f"OpenRouter guardrail HTTP {resp.status_code}: {resp.text[:200]}")
+            except Exception as err:
+                print(f"OpenRouter guardrail call failed: {err}")
+
+        elif provider == "gemini" and _is_gemini_configured():
+            try:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(api_key=settings.GEMINI_API_KEY)
+                cfg_kwargs: Dict[str, Any] = {
+                    "temperature": temperature,
+                    "max_output_tokens": max_tokens,
+                }
+                if schema is not None:
+                    cfg_kwargs["response_mime_type"] = "application/json"
+                    cfg_kwargs["response_schema"] = schema
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+                for attempt in range(2):
+                    try:
+                        resp = client.models.generate_content(
+                            model=settings.GEMINI_CHAT_MODEL,
+                            contents=prompt,
+                            config=types.GenerateContentConfig(**cfg_kwargs),
+                        )
+                        if resp.text and resp.text.strip():
+                            return resp.text.strip()
+                        break
+                    except Exception as api_err:
+                        msg = str(api_err)
+                        if attempt == 0 and ("503" in msg or "429" in msg or "UNAVAILABLE" in msg):
+                            time.sleep(1.5)
+                            continue
+                        raise
+            except Exception as err:
+                print(f"Gemini guardrail call failed: {err}")
+
+        elif provider == "groq" and _is_groq_configured():
+            try:
+                from groq import Groq
+                client = Groq(api_key=settings.GROQ_API_KEY)
+                g_kwargs: Dict[str, Any] = {
+                    "model": "openai/gpt-oss-120b",
+                    "messages": [{"role": "user", "content": json_prompt if schema else prompt}],
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                }
+                if schema is not None:
+                    g_kwargs["response_format"] = {"type": "json_object"}
+                completion = client.chat.completions.create(**g_kwargs)
+                val = completion.choices[0].message.content
+                if val and val.strip():
+                    return _strip_json_fences(val) if schema else val.strip()
+            except Exception as err:
+                print(f"Groq guardrail call failed: {err}")
+
+    return None
 
 
 class RetrievalAssessment(BaseModel):
@@ -45,8 +176,6 @@ def contextualize_search_query(messages: List[Dict[str, str]], latest_query: str
     """
     if len(messages) <= 1:
         return latest_query
-    if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "your_gemini_api_key_here":
-        return latest_query
 
     recent = messages[-5:-1]
     history_text = "\n".join(
@@ -61,20 +190,11 @@ def contextualize_search_query(messages: List[Dict[str, str]], latest_query: str
         f"Latest question: {latest_query}"
     )
 
-    try:
-        from google import genai
-        from google.genai import types
-        client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        resp = client.models.generate_content(
-            model=settings.GEMINI_CHAT_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(temperature=0.0, max_output_tokens=80),
-        )
-        val = (resp.text or "").strip().strip('"').strip("'")
-        return val if val else latest_query
-    except Exception as e:
-        print(f"Query contextualizer skipped: {e}")
-        return latest_query
+    val = _generate_llm_response(prompt, schema=None, temperature=0.0, max_tokens=80)
+    if val:
+        cleaned = val.strip().strip('"').strip("'")
+        return cleaned if cleaned else latest_query
+    return latest_query
 
 
 def _build_source_excerpt(source: Dict[str, Any], user_query: str, max_chars: int = 2400) -> str:
@@ -131,7 +251,7 @@ def grade_retrieved_context(
             verified_citations=[],
         )
 
-    if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "your_gemini_api_key_here":
+    if not (_is_openrouter_configured() or _is_gemini_configured() or _is_groq_configured()):
         default_mode = (
             "vault_and_rag" if (sources and custom_chunks)
             else ("strict_rag" if sources else "vault_only")
@@ -141,7 +261,7 @@ def grade_retrieved_context(
             relevant_source_indices=list(range(1, len(sources) + 1)),
             relevant_vault_indices=list(range(1, len(custom_chunks) + 1)),
             grounding_mode=default_mode,
-            grounding_reason="Matched database sources (structured grader skipped: Gemini key unconfigured).",
+            grounding_reason="Matched database sources (structured grader skipped: no LLM key configured).",
             verified_citations=[
                 f"{s.get('act_title', '')} - {s.get('section_title', '')}".strip(" -")
                 for s in sources
@@ -174,31 +294,10 @@ def grade_retrieved_context(
     )
 
     try:
-        import time
-        from google import genai
-        from google.genai import types
-        client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        resp = None
-        for attempt in range(3):
-            try:
-                resp = client.models.generate_content(
-                    model=settings.GEMINI_CHAT_MODEL,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.0,
-                        response_mime_type="application/json",
-                        response_schema=RetrievalAssessment,
-                        thinking_config=types.ThinkingConfig(thinking_budget=0),
-                    ),
-                )
-                break
-            except Exception as api_err:
-                msg = str(api_err)
-                if attempt < 2 and ("503" in msg or "429" in msg or "UNAVAILABLE" in msg):
-                    time.sleep(1.5 * (attempt + 1))
-                    continue
-                raise
-        assessment = RetrievalAssessment.model_validate_json(resp.text)
+        raw_json = _generate_llm_response(prompt, schema=RetrievalAssessment, temperature=0.0, max_tokens=900)
+        if not raw_json:
+            raise RuntimeError("No LLM provider returned retrieval assessment JSON.")
+        assessment = RetrievalAssessment.model_validate_json(raw_json)
 
         # Normalize & clamp indices
         valid_src = [i for i in assessment.relevant_source_indices if 1 <= i <= len(sources)]
@@ -314,8 +413,8 @@ def synthesize_canvas_brief(
     """
     if not clips:
         raise ValueError("Pin at least one AI response, citation, or note to synthesize.")
-    if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "your_gemini_api_key_here":
-        raise RuntimeError("GEMINI_API_KEY is not configured.")
+    if not (_is_openrouter_configured() or _is_gemini_configured() or _is_groq_configured()):
+        raise RuntimeError("No LLM API key configured (OPENROUTER_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY).")
 
     clip_blocks = []
     for idx, c in enumerate(clips[:25], start=1):
@@ -345,12 +444,7 @@ def synthesize_canvas_brief(
         + "\n\n---\n\n".join(clip_blocks)
     )
 
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    resp = client.models.generate_content(
-        model=settings.GEMINI_CHAT_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=2048),
-    )
-    return (resp.text or "").strip()
+    result = _generate_llm_response(prompt, schema=None, temperature=0.2, max_tokens=2048)
+    if not result:
+        raise RuntimeError("All configured LLM providers failed to synthesize canvas brief.")
+    return result
