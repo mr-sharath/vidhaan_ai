@@ -3,6 +3,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import PWAInstallBanner from './components/PWAInstallBanner';
+import {
+  useLandingRevealAndCounters,
+  handleSpotlightMove,
+  StatuteMagnifierCard,
+  StatutesMarquee,
+  EvalBenchmarkVisualizer,
+} from './components/LandingLiveElements';
 import { AuthModal } from '@/components/AuthModal';
 import { WelcomeModal } from '@/components/WelcomeModal';
 import { SourceDrawer } from '@/components/SourceDrawer';
@@ -252,6 +259,8 @@ export default function VidhaanAIWorkspace() {
   const skipNextThreadFetchRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
+  useLandingRevealAndCounters(!user);
+
   // --- Carousel Configuration ---
   const carouselSlides = [
     {
@@ -294,15 +303,20 @@ export default function VidhaanAIWorkspace() {
         "Links section detail drawer dynamically"
       ],
       graphic: (
-        <div className="space-y-3 w-full">
-          <div className="p-3 bg-white rounded-lg border border-slate-200 shadow-xs text-left">
-            <span className="text-[9px] font-bold text-[#f57c00] font-mono tracking-widest block uppercase">Retrieved Parent Context</span>
-            <span className="text-xs font-bold text-[#0f2942] block mt-0.5">Section 124, Indian Contract Act</span>
-            <p className="text-[10px] text-slate-500 mt-1 line-clamp-2">&quot;A contract by which one party promises to save the other from loss caused to him...&quot;</p>
+        <div className="space-y-2.5 w-full">
+          <div className="p-3 bg-white dark:bg-[#1a1a1a] rounded-lg border border-slate-200 dark:border-[#2c2c2c] shadow-xs text-left">
+            <span className="text-[9px] font-bold text-[#f57c00] dark:text-[#dfc380] font-mono tracking-widest block uppercase">Retrieved Parent Context</span>
+            <span className="text-xs font-bold text-[#0f2942] dark:text-slate-100 block mt-0.5">Section 124, Indian Contract Act</span>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">&quot;A contract by which one party promises to save the other from loss caused to him...&quot;</p>
           </div>
-          <div className="flex justify-between items-center text-[10px] text-slate-400">
-            <span>Dense Embedding Match: 98%</span>
-            <span>RFF Rank: #1</span>
+          <div className="flex justify-between items-center text-[10px] text-slate-400 font-mono">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#f57c00] dark:bg-[#dfc380]" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#f57c00] dark:bg-[#dfc380]" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#f57c00] dark:bg-[#dfc380]" />
+              <span className="ml-0.5">Verified Stream</span>
+            </span>
+            <span>RRF Rank #1</span>
           </div>
         </div>
       )
@@ -2133,7 +2147,9 @@ export default function VidhaanAIWorkspace() {
 
         {/* Hero Section */}
         <main className="flex-1 animate-slide-in">
-          <div className="max-w-7xl mx-auto px-6 py-12 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="relative overflow-hidden">
+            <div aria-hidden="true" className="bg-blueprint pointer-events-none absolute inset-0" />
+            <div className="relative max-w-7xl mx-auto px-6 py-12 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-[#f57c00]/30 dark:border-[#dfc380]/40 rounded-full text-xs font-semibold text-[#f57c00] dark:text-[#dfc380]">
                 <Sparkles size={12} />
@@ -2148,7 +2164,7 @@ export default function VidhaanAIWorkspace() {
               <div className="flex flex-wrap gap-4 pt-2">
                 <button
                   onClick={() => setShowAuthModal(true)}
-                  className="flex items-center gap-2 px-6 py-3 bg-[#0f2942] hover:bg-[#1a365d] dark:bg-slate-100 dark:hover:bg-slate-200 text-white dark:text-slate-900 rounded-xl font-bold transition-all text-sm shadow-md hover:shadow-lg cursor-pointer"
+                  className="pressable flex items-center gap-2 px-6 py-3 bg-[#0f2942] hover:bg-[#1a365d] dark:bg-slate-100 dark:hover:bg-slate-200 text-white dark:text-slate-900 rounded-xl font-bold transition-all text-sm shadow-md hover:shadow-lg cursor-pointer"
                 >
                   <span>Access Legal Workbench</span>
                   <ArrowRight size={16} />
@@ -2157,7 +2173,7 @@ export default function VidhaanAIWorkspace() {
                 {/* Hero Install trigger button */}
                 <button
                   onClick={() => (window as any).triggerPWAInstall?.()}
-                  className="flex items-center justify-center gap-2 px-6 py-3 border border-slate-350 hover:border-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:hover:border-slate-400 dark:hover:bg-[#252525] text-slate-700 hover:text-slate-900 dark:text-slate-350 dark:hover:text-white font-bold rounded-xl transition-all text-sm cursor-pointer"
+                  className="pressable flex items-center justify-center gap-2 px-6 py-3 border border-slate-350 hover:border-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:hover:border-slate-400 dark:hover:bg-[#252525] text-slate-700 hover:text-slate-900 dark:text-slate-350 dark:hover:text-white font-bold rounded-xl transition-all text-sm cursor-pointer"
                 >
                   <Download size={15} />
                   <span>Install App</span>
@@ -2165,11 +2181,13 @@ export default function VidhaanAIWorkspace() {
 
                 <a
                   href="#scope"
-                  className="flex items-center justify-center px-6 py-3 border border-slate-300 hover:border-slate-800 text-slate-700 dark:border-slate-700 dark:hover:border-slate-450 dark:text-slate-350 dark:hover:text-white font-bold rounded-xl transition-all text-sm cursor-pointer"
+                  className="pressable flex items-center justify-center px-6 py-3 border border-slate-300 hover:border-slate-800 text-slate-700 dark:border-slate-700 dark:hover:border-slate-450 dark:text-slate-350 dark:hover:text-white font-bold rounded-xl transition-all text-sm cursor-pointer"
                 >
                   View Database Ingestion Scope
                 </a>
               </div>
+
+              <StatuteMagnifierCard />
             </div>
 
             {/* Ingestion Metric Display */}
@@ -2181,20 +2199,20 @@ export default function VidhaanAIWorkspace() {
               </h3>
               
               <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md hover:scale-[1.02] transition-all">
-                  <span className="text-3xl font-extrabold text-[#0f2942] dark:text-white block">113</span>
+                <div className="card-lift p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md transition-all">
+                  <span data-count="113" className="text-3xl font-extrabold text-[#0f2942] dark:text-white tabular-nums block">113</span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mt-1">Acts Fully Ingested</span>
                 </div>
-                <div className="p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md hover:scale-[1.02] transition-all">
-                  <span className="text-3xl font-extrabold text-[#0f2942] dark:text-white block">1,133</span>
+                <div className="card-lift p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md transition-all">
+                  <span data-count="1133" className="text-3xl font-extrabold text-[#0f2942] dark:text-white tabular-nums block">1,133</span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mt-1">Legal Sections</span>
                 </div>
-                <div className="p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md hover:scale-[1.02] transition-all">
-                  <span className="text-3xl font-extrabold text-[#0f2942] dark:text-white block">5,233</span>
+                <div className="card-lift p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md transition-all">
+                  <span data-count="5233" className="text-3xl font-extrabold text-[#0f2942] dark:text-white tabular-nums block">5,233</span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mt-1">Vector Chunks</span>
                 </div>
-                <div className="p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md hover:scale-[1.02] transition-all">
-                  <span className="text-3xl font-extrabold text-[#f57c00] dark:text-[#dfc380] block">4</span>
+                <div className="card-lift p-4 bg-[#fdfbf7] dark:bg-[#121212] border border-slate-100 dark:border-[#2c2c2c] rounded-xl hover:shadow-md transition-all">
+                  <span data-count="4" className="text-3xl font-extrabold text-[#f57c00] dark:text-[#dfc380] tabular-nums block">4</span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mt-1">Key Departments</span>
                 </div>
               </div>
@@ -2225,12 +2243,15 @@ export default function VidhaanAIWorkspace() {
                 <span className="flex items-center gap-1"><Check size={12} className="text-emerald-600 animate-pulse" /> Local Latency: &lt; 85ms</span>
               </div>
             </div>
+            </div>
           </div>
 
+          <StatutesMarquee />
+
           {/* Features Grid Section */}
-          <section className="bg-slate-100/50 dark:bg-[#0a0a0a] border-y border-slate-200/60 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
+          <section className="bg-slate-100/50 dark:bg-[#0a0a0a] border-b border-slate-200/60 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
             <div className="max-w-7xl mx-auto">
-              <div className="text-center max-w-2xl mx-auto mb-12">
+              <div data-reveal="true" className="text-center max-w-2xl mx-auto mb-12">
                 <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-white mb-3">
                   Architected for Legal Professional Precision
                 </h3>
@@ -2239,10 +2260,15 @@ export default function VidhaanAIWorkspace() {
                 </p>
               </div>
 
-              {/* Static 3-Column Features Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
+              {/* Static 4-Column Features Grid */}
+              <div data-reveal-grid="true" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
                 {carouselSlides.map((slide, idx) => (
-                  <div key={idx} className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl shadow-sm overflow-hidden p-6 flex flex-col justify-between min-h-[380px] transition-colors">
+                  <div
+                    key={idx}
+                    data-reveal="true"
+                    onMouseMove={handleSpotlightMove}
+                    className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl shadow-sm overflow-hidden p-6 flex flex-col justify-between min-h-[380px] transition-colors"
+                  >
                     <div className="space-y-4">
                       <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#0f2942]/10 dark:bg-slate-100/10 text-[#0f2942] dark:text-slate-300 rounded-full">
                         SYSTEM FEATURE {idx + 1}
@@ -2273,7 +2299,7 @@ export default function VidhaanAIWorkspace() {
 
           {/* Scope Ingestion Section */}
           <section id="scope" className="max-w-7xl mx-auto px-6 py-16">
-            <div className="text-center max-w-2xl mx-auto mb-12">
+            <div data-reveal="true" className="text-center max-w-2xl mx-auto mb-12">
               <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-[#dfc380] mb-3 transition-colors">
                 Covered Departments & Legislative Scope
               </h3>
@@ -2282,9 +2308,9 @@ export default function VidhaanAIWorkspace() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div data-reveal-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {/* Card 1: Constitution */}
-              <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
+              <div data-reveal="true" className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
                 <div className="h-40 overflow-hidden relative shrink-0">
                   <img src="/constitution_of_india_card.jpg" alt="Constitution of India" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
@@ -2305,7 +2331,7 @@ export default function VidhaanAIWorkspace() {
               </div>
 
               {/* Card 2: Department of Justice */}
-              <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
+              <div data-reveal="true" className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
                 <div className="h-40 overflow-hidden relative shrink-0">
                   <img src="/department_of_justice_card.jpg" alt="Department of Justice" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
@@ -2326,7 +2352,7 @@ export default function VidhaanAIWorkspace() {
               </div>
 
               {/* Card 3: Department of Legal Affairs */}
-              <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
+              <div data-reveal="true" className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
                 <div className="h-40 overflow-hidden relative shrink-0">
                   <img src="/dept_of_legal_affairs_card.jpg" alt="Department of Legal Affairs" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
@@ -2347,7 +2373,7 @@ export default function VidhaanAIWorkspace() {
               </div>
 
               {/* Card 4: Legislative Department */}
-              <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
+              <div data-reveal="true" className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl overflow-hidden hover:border-[#f57c00]/60 dark:hover:border-[#dfc380]/60 hover:shadow-md transition-all group flex flex-col">
                 <div className="h-40 overflow-hidden relative shrink-0">
                   <img src="/legislative_department_card.jpg" alt="Legislative Department" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
@@ -2370,23 +2396,39 @@ export default function VidhaanAIWorkspace() {
           </section>
 
           {/* Architecture Pipeline Map Section */}
-          <section className="bg-slate-50 border-t border-slate-200/60 py-16 px-6">
+          <section data-reveal="true" className="bg-slate-50 dark:bg-[#0d0d0d] border-t border-slate-200/60 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
             <div className="max-w-6xl mx-auto">
               {/* Header */}
               <div className="text-center max-w-2xl mx-auto mb-16">
-                <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#0f2942]/10 text-[#0f2942] rounded-full uppercase tracking-wider">
+                <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#0f2942]/10 dark:bg-[#dfc380]/10 text-[#0f2942] dark:text-[#dfc380] rounded-full uppercase tracking-wider">
                   Technical Architecture
                 </span>
-                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] mt-3 mb-3">
+                <h3 className="text-3xl font-semibold font-extrabold text-[#0f2942] dark:text-white mt-3 mb-3">
                   Sovereign RAG Search & Notebook Pipeline
                 </h3>
-                <p className="text-slate-500 text-sm font-sans">
+                <p className="text-slate-500 dark:text-slate-400 text-sm font-sans">
                   How statutory legal datasets flow from ingestion to dense-sparse retrieval, AI synthesis, and case briefing.
                 </p>
               </div>
 
               {/* 3-Column Visual Map */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 relative max-w-5xl mx-auto">
+                {/* Live Travelling Pulse Connectors between Columns (Visible on Desktop) */}
+                <div aria-hidden="true" className="hidden lg:block pointer-events-none">
+                  <div className="rag-flow !absolute left-[calc(33.333%-28px)] top-[32%] z-20">
+                    <span className="rag-dot" />
+                  </div>
+                  <div className="rag-flow !absolute left-[calc(66.666%-28px)] top-[32%] z-20">
+                    <span className="rag-dot" style={{ animationDelay: '1.1s' }} />
+                  </div>
+                  <div className="rag-flow !absolute left-[calc(33.333%-28px)] top-[68%] z-20">
+                    <span className="rag-dot" style={{ animationDelay: '0.55s' }} />
+                  </div>
+                  <div className="rag-flow !absolute left-[calc(66.666%-28px)] top-[68%] z-20">
+                    <span className="rag-dot" style={{ animationDelay: '1.65s' }} />
+                  </div>
+                </div>
+
                 {/* SVG Connections (Visible on Desktop) */}
                 <div className="hidden lg:block absolute inset-0 z-0 pointer-events-none">
                   {/* Connection from Col 1 to Col 2 */}
@@ -2415,55 +2457,56 @@ export default function VidhaanAIWorkspace() {
 
                 {/* COLUMN 1: Data Ingestion & Indexing (Storage Layer) */}
                 <div className="space-y-6 z-10">
-                  <div className="bg-[#0f2942]/10 dark:bg-[#0f2942]/5 p-3 rounded-lg flex items-center justify-center gap-2 max-w-[200px] mx-auto lg:mx-0">
-                    <Database size={14} className="text-[#0f2942]" />
-                    <span className="text-xs font-bold text-[#0f2942] uppercase tracking-wider">1. Ingest & Index</span>
+                  <div className="relative bg-[#0f2942]/10 dark:bg-[#dfc380]/10 p-3 rounded-lg flex items-center justify-center gap-2 max-w-[200px] mx-auto lg:mx-0">
+                    <span aria-hidden="true" className="rag-ring pointer-events-none absolute inset-0 rounded-lg border-2 border-[#f57c00] dark:border-[#dfc380]" />
+                    <Database size={14} className="text-[#0f2942] dark:text-[#dfc380]" />
+                    <span className="text-xs font-bold text-[#0f2942] dark:text-[#dfc380] uppercase tracking-wider">1. Ingest & Index</span>
                   </div>
 
                   {/* Card 1: Data Scraped & Saved */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Scale size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Scale size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Statutory Scraping & Extraction</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Authoritative Indian legislative acts and constitution articles are parsed, cleaned of OCR noise, and indexed.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-slate-100 dark:bg-[#252525] text-slate-500 dark:text-slate-400 rounded-md self-start uppercase">
                       Raw Statutory Acts
                     </span>
                   </div>
 
                   {/* Card 2: Chunking & Embeddings */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Cpu size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Cpu size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Vector Space Embeddings</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Documents are split into semantic chunks and embedded into 768-dimensional space using gemini-embedding models.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-slate-100 dark:bg-[#252525] text-slate-500 dark:text-slate-400 rounded-md self-start uppercase">
                       768-Dim Dense Vectors
                     </span>
                   </div>
 
                   {/* Card 3: Storage Node */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Database size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Database size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Sovereign Database Storage</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Saves text chunks, vector values, and user session profiles securely to the primary PostgreSQL (pgvector) database node.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-slate-100 dark:bg-[#252525] text-slate-500 dark:text-slate-400 rounded-md self-start uppercase">
                       PostgreSQL DB Node
                     </span>
                   </div>
@@ -2471,55 +2514,56 @@ export default function VidhaanAIWorkspace() {
 
                 {/* COLUMN 2: Query Processing & Retrieval (Logic Layer) */}
                 <div className="space-y-6 z-10">
-                  <div className="bg-amber-500/10 p-3 rounded-lg flex items-center justify-center gap-2 max-w-[200px] mx-auto">
-                    <Settings size={14} className="text-[#f57c00]" />
-                    <span className="text-xs font-bold text-[#f57c00] uppercase tracking-wider">2. Query & Retrieve</span>
+                  <div className="relative bg-amber-500/10 p-3 rounded-lg flex items-center justify-center gap-2 max-w-[200px] mx-auto">
+                    <span aria-hidden="true" className="rag-ring pointer-events-none absolute inset-0 rounded-lg border-2 border-[#f57c00] dark:border-[#dfc380]" style={{ animationDelay: '2s' }} />
+                    <Settings size={14} className="text-[#f57c00] dark:text-[#dfc380]" />
+                    <span className="text-xs font-bold text-[#f57c00] dark:text-[#dfc380] uppercase tracking-wider">2. Query & Retrieve</span>
                   </div>
 
                   {/* Card 4: Input Prompting & Routing */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Sparkles size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Sparkles size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">System Prompting & Routing</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Directs inquiries through strict legal-focused system instructions, routing to RAG lookup or Direct LLM modes.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md self-start uppercase">
                       Strict System Prompts
                     </span>
                   </div>
 
                   {/* Card 5: Dense-Sparse Search */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Database size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Database size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Hybrid Dense-Sparse RAG</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Combines cosine vector similarity (dense) and BM25 text match (sparse) using Reciprocal Rank Fusion (RRF) algorithms.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md self-start uppercase">
                       RRF Rank Merger
                     </span>
                   </div>
 
                   {/* Card 6: Validation Engine */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Scale size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Scale size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Statutory Verification</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Extracted statutory chunks are cross-referenced to verify relevance and ground truth before sending to LLM.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-amber-500/10 text-[#f57c00] dark:text-[#dfc380] rounded-md self-start uppercase">
                       Anti-Hallucination Guard
                     </span>
                   </div>
@@ -2527,55 +2571,56 @@ export default function VidhaanAIWorkspace() {
 
                 {/* COLUMN 3: Response Synthesis & Workspace (UI Layer) */}
                 <div className="space-y-6 z-10">
-                  <div className="bg-green-500/10 p-3 rounded-lg flex items-center justify-center gap-2 max-w-[200px] mx-auto lg:mx-0 lg:ml-auto">
-                    <Notebook size={14} className="text-green-600" />
-                    <span className="text-xs font-bold text-green-600 uppercase tracking-wider">3. Synthesize & Edit</span>
+                  <div className="relative bg-green-500/10 p-3 rounded-lg flex items-center justify-center gap-2 max-w-[200px] mx-auto lg:mx-0 lg:ml-auto">
+                    <span aria-hidden="true" className="rag-ring pointer-events-none absolute inset-0 rounded-lg border-2 border-emerald-500" style={{ animationDelay: '4s' }} />
+                    <Notebook size={14} className="text-green-600 dark:text-green-400" />
+                    <span className="text-xs font-bold text-green-600 dark:text-green-400 uppercase tracking-wider">3. Synthesize & Edit</span>
                   </div>
 
                   {/* Card 7: LLM Response Generation */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Cpu size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Cpu size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Grounded LLM Synthesis</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Gemini 2.5 Flash synthesizes responses strictly from verified statutory &amp; vault chunks enforced by Pydantic citation allowlists.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 text-green-600 rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 dark:bg-green-950/30 text-green-600 dark:text-green-400 rounded-md self-start uppercase">
                       Gemini 2.5 Flash Engine
                     </span>
                   </div>
 
                   {/* Card 8: Stream Rendering */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Sparkles size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Sparkles size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Streaming Interface Response</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Token streams are rendered in real-time on the Next.js frontend chat workspace with clickable citation reference drawers.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 text-green-600 rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 dark:bg-green-950/30 text-green-600 dark:text-green-400 rounded-md self-start uppercase">
                       Next.js SSE Stream
                     </span>
                   </div>
 
                   {/* Card 9: Notebook Workspace */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2 text-[#0f2942] mb-2">
-                        <Notebook size={16} className="text-[#f57c00]" />
+                      <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-100 mb-2">
+                        <Notebook size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
                         <h4 className="font-bold text-sm font-semibold">Research Canvas</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
                         Researchers pin cited statutory references and AI responses to &ldquo;Research Canvas&rdquo; to write drafts, add custom notes, and export markdown files.
                       </p>
                     </div>
-                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 text-green-600 rounded-md self-start uppercase">
+                    <span className="text-[9px] font-bold font-mono px-2 py-0.5 bg-green-100 dark:bg-green-950/30 text-green-600 dark:text-green-400 rounded-md self-start uppercase">
                       Brief Compiler PAD
                     </span>
                   </div>
@@ -2608,7 +2653,7 @@ export default function VidhaanAIWorkspace() {
                     <span className="text-xs font-bold text-[#0f2942] dark:text-[#dfc380] uppercase tracking-wider">1. Secure Ingest</span>
                   </div>
 
-                  <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-200 mb-2">
                         <Folder size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
@@ -2631,7 +2676,7 @@ export default function VidhaanAIWorkspace() {
                     <span className="text-xs font-bold text-[#0f2942] dark:text-[#dfc380] uppercase tracking-wider">2. Embed & Store</span>
                   </div>
 
-                  <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-200 mb-2">
                         <Cpu size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
@@ -2654,7 +2699,7 @@ export default function VidhaanAIWorkspace() {
                     <span className="text-xs font-bold text-[#0f2942] dark:text-[#dfc380] uppercase tracking-wider">3. Mediator RAG</span>
                   </div>
 
-                  <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
+                  <div className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 hover:shadow-md transition-all group min-h-[190px] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 text-[#0f2942] dark:text-slate-200 mb-2">
                         <Scale size={16} className="text-[#f57c00] dark:text-[#dfc380]" />
@@ -2833,7 +2878,7 @@ export default function VidhaanAIWorkspace() {
           </section>
 
           {/* Verified Multi-Framework RAG Evaluation & Engineering Story Section */}
-          <section className="bg-slate-50/70 dark:bg-[#0f0f0f] border-t border-slate-200/70 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
+          <section data-reveal="true" className="bg-slate-50/70 dark:bg-[#0f0f0f] border-t border-slate-200/70 dark:border-[#2c2c2c] py-16 px-6 transition-colors">
             <div className="max-w-6xl mx-auto space-y-10">
               <div className="text-center max-w-3xl mx-auto">
                 <span className="text-[10px] font-bold font-mono px-2.5 py-1 bg-[#f57c00]/10 dark:bg-[#dfc380]/10 text-[#f57c00] dark:text-[#dfc380] rounded-full uppercase tracking-wider">
@@ -2881,9 +2926,12 @@ export default function VidhaanAIWorkspace() {
                 </div>
               </div>
 
+              {/* Interactive Evaluation Score Comparison Visualizer */}
+              <EvalBenchmarkVisualizer />
+
               {/* Six Active Benchmark Scorecards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+              <div data-reveal-grid="true" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div data-reveal="true" onMouseMove={handleSpotlightMove} className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-[#0f2942] dark:text-white">ranx v0.3.21</span>
@@ -2902,7 +2950,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                <div data-reveal="true" onMouseMove={handleSpotlightMove} className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-[#0f2942] dark:text-white">Promptfoo v0.128</span>
@@ -2919,7 +2967,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                <div data-reveal="true" onMouseMove={handleSpotlightMove} className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-[#0f2942] dark:text-white">RAGAS v0.4.4</span>
@@ -2938,7 +2986,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                <div data-reveal="true" onMouseMove={handleSpotlightMove} className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-[#0f2942] dark:text-white">DeepEval v4.3.7</span>
@@ -2957,7 +3005,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                <div data-reveal="true" onMouseMove={handleSpotlightMove} className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-[#0f2942] dark:text-white">TruLens v2.17.2</span>
@@ -2976,7 +3024,7 @@ export default function VidhaanAIWorkspace() {
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
+                <div data-reveal="true" onMouseMove={handleSpotlightMove} className="spotlight-card card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-[#0f2942] dark:text-white">Arize Phoenix v5.0</span>
@@ -4228,9 +4276,15 @@ export default function VidhaanAIWorkspace() {
           {/* Quick Start Strip */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 lg:p-6 shadow-2xs">
             <div>
-              <h2 className="text-xl font-bold text-[#0f2942] dark:text-[#dfc380]">
-                Home
-              </h2>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-xl font-bold text-[#0f2942] dark:text-[#dfc380]">
+                  Home
+                </h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>113 Acts · 5,233 Chunks · Hybrid RRF + Pydantic Live</span>
+                </span>
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Create a new chat, custom vault, or Research Canvas — or manage existing workspaces below.
               </p>
@@ -4238,7 +4292,7 @@ export default function VidhaanAIWorkspace() {
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 onClick={() => user && createThread(user.id, '')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f2942] hover:bg-[#1a365d] dark:bg-[#dfc380] dark:text-slate-900 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
+                className="pressable flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f2942] hover:bg-[#1a365d] dark:bg-[#dfc380] dark:text-slate-900 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
               >
                 <Plus size={14} />
                 <span>New Chat</span>
@@ -4248,21 +4302,21 @@ export default function VidhaanAIWorkspace() {
                   setShowNewVaultForm(true);
                   setWorkspaceView('vault');
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
+                className="pressable flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
               >
                 <Plus size={14} className="text-[#f57c00]" />
                 <span>New Vault</span>
               </button>
               <button
                 onClick={() => setShowNewCanvasForm(!showNewCanvasForm)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
+                className="pressable flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
               >
                 <Plus size={14} className="text-[#f57c00]" />
                 <span>New Research Canvas</span>
               </button>
               <button
                 onClick={() => setWorkspaceView('archive')}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
+                className="pressable flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2c2c2c] bg-[#faf8f5] dark:bg-[#121212] hover:border-[#f57c00] text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all"
                 title="Open Archive (Archived Chats, Vaults & Research Canvas)"
               >
                 <Archive size={14} className="text-[#f57c00]" />
@@ -4295,7 +4349,7 @@ export default function VidhaanAIWorkspace() {
           {/* Three Independent Pillars Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6 items-start" onClick={() => homeMenuKey && setHomeMenuKey(null)}>
             {/* 1. CHATS */}
-            <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
+            <section className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2c2c2c] pb-3">
                 <div className="flex items-center gap-2">
                   <MessageSquare size={15} className="text-[#f57c00]" />
@@ -4409,7 +4463,7 @@ export default function VidhaanAIWorkspace() {
             </section>
 
             {/* 2. CUSTOM VAULTS */}
-            <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
+            <section className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2c2c2c] pb-3">
                 <div className="flex items-center gap-2">
                   <FolderOpen size={15} className="text-[#f57c00]" />
@@ -4520,7 +4574,7 @@ export default function VidhaanAIWorkspace() {
             </section>
 
             {/* 3. RESEARCH CANVAS */}
-            <section className="bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
+            <section className="card-lift bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2c2c2c] rounded-2xl p-5 flex flex-col space-y-4 shadow-2xs">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2c2c2c] pb-3">
                 <div className="flex items-center gap-2">
                   <Notebook size={15} className="text-[#f57c00]" />

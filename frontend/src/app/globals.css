@@ -350,3 +350,218 @@ input::-moz-selection {
     margin-left: auto;
   }
 }
+
+/* ==========================================================================
+   Live Micro-Interactions, Magnifier Lens & Pipeline Flow Animations
+   ========================================================================== */
+
+.pressable {
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-lift {
+    transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms, border-color 220ms;
+  }
+  .card-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.spotlight-card {
+  position: relative;
+}
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(245, 124, 0, 0.08), transparent 65%);
+}
+.dark .spotlight-card::before {
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(223, 195, 128, 0.1), transparent 65%);
+}
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.bg-blueprint {
+  background-image:
+    linear-gradient(90deg, rgba(15, 41, 66, 0.045) 1px, transparent 1px),
+    linear-gradient(rgba(15, 41, 66, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(85% 70% at 50% 0%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(85% 70% at 50% 0%, #000 25%, transparent 78%);
+}
+.dark .bg-blueprint {
+  background-image:
+    linear-gradient(90deg, rgba(223, 195, 128, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(223, 195, 128, 0.05) 1px, transparent 1px);
+}
+
+/* Scroll Reveal & Staggered Grid */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 500ms cubic-bezier(0.23, 1, 0.32, 1), transform 500ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+[data-reveal-grid] > [data-reveal]:nth-child(2) { transition-delay: 60ms; }
+[data-reveal-grid] > [data-reveal]:nth-child(3) { transition-delay: 120ms; }
+[data-reveal-grid] > [data-reveal]:nth-child(4) { transition-delay: 180ms; }
+[data-reveal-grid] > [data-reveal]:nth-child(5) { transition-delay: 240ms; }
+[data-reveal-grid] > [data-reveal]:nth-child(6) { transition-delay: 300ms; }
+
+/* Marquee Ticker */
+@keyframes marquee-x {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee-x 38s linear infinite;
+}
+.marquee-paused:hover .animate-marquee {
+  animation-play-state: paused;
+}
+
+/* Streaming Typing Indicator */
+@keyframes typing-dot {
+  0%, 60%, 100% { opacity: 0.38; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+.typing-dot {
+  animation: typing-dot 1.2s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+/* Gliding Magnifier Lens & Synchronized Text Highlights */
+@keyframes mag-move-hero {
+  0% { opacity: 0; transform: translate(150px, -30px) rotate(9deg); }
+  8% { opacity: 1; }
+  26% { transform: translate(-8px, -2px) rotate(2deg); }
+  38%, 54% { transform: translate(-40px, -4px) rotate(0deg); }
+  66%, 78% { transform: translate(-18px, 10px) rotate(2deg); }
+  90% { opacity: 1; transform: translate(110px, -16px) rotate(6deg); }
+  100% { opacity: 0; transform: translate(150px, -30px) rotate(9deg); }
+}
+.mag-glass-hero {
+  will-change: transform, opacity;
+  animation: mag-move-hero 9s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+@keyframes mag-origin-hero {
+  0%, 100% { transform-origin: calc(34% + 496px) -32px; }
+  26% { transform-origin: calc(34% + 22px) 52px; }
+  38%, 54% { transform-origin: calc(34% - 74px) 46px; }
+  66%, 78% { transform-origin: calc(34% - 8px) 88px; }
+  90% { transform-origin: calc(34% + 376px) 10px; }
+}
+.mag-clone {
+  will-change: transform-origin;
+  transform: scale(1.45);
+  animation: mag-origin-hero 9s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+@keyframes mag-word-a {
+  0%, 32% { background-color: transparent; }
+  38%, 52% { background-color: rgba(245, 124, 0, 0.28); }
+  62%, 100% { background-color: transparent; }
+}
+@keyframes mag-word-b {
+  0%, 60% { background-color: transparent; }
+  66%, 78% { background-color: rgba(245, 124, 0, 0.28); }
+  88%, 100% { background-color: transparent; }
+}
+.mag-word-a {
+  animation: mag-word-a 9s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.mag-word-b {
+  animation: mag-word-b 9s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+@keyframes mag-chip {
+  0%, 30% { opacity: 0; transform: translateY(6px); }
+  38%, 84% { opacity: 1; transform: translateY(0); }
+  92%, 100% { opacity: 0; transform: translateY(6px); }
+}
+.mag-chip {
+  opacity: 0;
+  animation: mag-chip 9s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+/* Pipeline Stage Travelling Pulse & Ring */
+@keyframes rag-travel {
+  0% { opacity: 0; transform: translateX(0); }
+  18%, 82% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(48px); }
+}
+.rag-flow {
+  position: relative;
+  height: 2px;
+  width: 56px;
+  border-radius: 999px;
+  background: rgba(245, 124, 0, 0.35);
+}
+.dark .rag-flow {
+  background: rgba(223, 195, 128, 0.35);
+}
+.rag-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  margin-top: -3px;
+  background: #f57c00;
+  opacity: 0;
+  animation: rag-travel 3s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+.dark .rag-dot {
+  background: #dfc380;
+}
+
+@keyframes rag-ring {
+  0%, 100% { opacity: 0; }
+  7% { opacity: 0.9; }
+  22% { opacity: 0; }
+}
+.rag-ring {
+  opacity: 0;
+  animation: rag-ring 6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .mag-glass-hero,
+  .mag-clone,
+  .mag-word-a,
+  .mag-word-b,
+  .mag-chip,
+  .rag-dot,
+  .rag-ring,
+  .typing-dot {
+    animation-name: none !important;
+  }
+  .mag-glass-hero,
+  .mag-chip,
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .mag-word-a,
+  .mag-word-b {
+    background-color: rgba(245, 124, 0, 0.28);
+  }
+  .mag-clone {
+    transform-origin: calc(34% + 46px) 58px !important;
+  }
+}
